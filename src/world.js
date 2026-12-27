@@ -50,25 +50,67 @@ window.WorldBuilder = (() => {
     return out;
   }
 
-  function makeEnvTex(zenithHex, horizonHex, groundHex, sunHex, sunX) {
+  function makeEnvTex(zenithHex, horizonHex, groundHex, sunHex, sunX, midHex) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 128;
     const g = c.getContext('2d');
+    const mid = midHex || horizonHex;
     const gr = g.createLinearGradient(0, 0, 0, 128);
     gr.addColorStop(0.0, zenithHex);
-    gr.addColorStop(0.46, horizonHex);
-    gr.addColorStop(0.56, horizonHex);
-    gr.addColorStop(1.0, groundHex);
+    gr.addColorStop(0.24, zenithHex);
+    gr.addColorStop(0.41, mid);
+    gr.addColorStop(0.495, horizonHex);
+    gr.addColorStop(0.515, horizonHex);
+    gr.addColorStop(0.57, groundHex);
+    gr.addColorStop(1.0, '#101218');
     g.fillStyle = gr;
     g.fillRect(0, 0, 256, 128);
-    const sx = (0.5 + sunX * 0.35) * 256;
-    const sg = g.createRadialGradient(sx, 48, 2, sx, 48, 46);
-    sg.addColorStop(0, sunHex);
-    sg.addColorStop(0.35, 'rgba(255,244,218,0.45)');
-    sg.addColorStop(1, 'rgba(255,240,210,0)');
-    g.fillStyle = sg;
-    g.fillRect(0, 0, 256, 128);
+
+    // Subtle dark-grounded bounce tint over lower hemisphere while preserving crisp horizon contrast
+    const bg = g.createLinearGradient(0, 66, 0, 128);
+    bg.addColorStop(0.0, 'rgba(0,0,0,0.0)');
+    bg.addColorStop(0.35, 'rgba(0,0,0,0.22)');
+    bg.addColorStop(1.0, 'rgba(0,0,0,0.52)');
+    g.fillStyle = bg;
+    g.fillRect(0, 66, 256, 62);
+
+    // Subtle bright horizon reflection sheen band for cars, train windows, wet puddles & steel rails
+    const hb = g.createLinearGradient(0, 56, 0, 69);
+    hb.addColorStop(0.0, 'rgba(255,255,255,0)');
+    hb.addColorStop(0.52, 'rgba(255,246,232,0.28)');
+    hb.addColorStop(1.0, 'rgba(255,255,255,0)');
+    g.fillStyle = hb;
+    g.fillRect(0, 56, 256, 13);
+
+    // Crisp horizontal coastal cloud-glint ribbons in upper hemisphere
+    g.save();
+    g.globalAlpha = 0.2;
+    g.fillStyle = sunHex;
+    for (let i = 0; i < 6; i++) {
+      const cy = 28 + (i % 3) * 9;
+      const cx = (i * 47 + 22) % 256;
+      const cw = 36 + (i % 2) * 26;
+      g.beginPath();
+      g.ellipse(cx, cy, cw * 0.5, 2.2 + (i % 2) * 1.1, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+
+    // Sharper radial sun glare + tight specular hot core (tiled across seam if near edge)
+    const sx = (((0.5 + sunX * 0.35) % 1) + 1) % 1 * 256;
+    const sy = 56;
+    [sx - 256, sx, sx + 256].forEach((px) => {
+      const sg = g.createRadialGradient(px, sy, 1, px, sy, 48);
+      sg.addColorStop(0.0, '#ffffff');
+      sg.addColorStop(0.08, sunHex);
+      sg.addColorStop(0.28, 'rgba(255,214,168,0.52)');
+      sg.addColorStop(0.6, 'rgba(255,180,120,0.14)');
+      sg.addColorStop(1.0, 'rgba(255,180,120,0)');
+      g.fillStyle = sg;
+      g.fillRect(0, 0, 256, 128);
+    });
+
     const t = new THREE.CanvasTexture(c);
     t.mapping = THREE.EquirectangularReflectionMapping;
     if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
@@ -818,13 +860,13 @@ window.WorldBuilder = (() => {
     scene.add(root);
 
     // ─── Lighting & Fog ──────────────────────────────────────────────────
-    const fog = new THREE.FogExp2('#c8dce8', 0.0072);
+    const fog = new THREE.FogExp2('#bdd8ec', 0.0055);
     scene.fog = fog;
 
-    const hemiLight = new THREE.HemisphereLight('#a8d2f0', '#7e7665', 0.85);
+    const hemiLight = new THREE.HemisphereLight('#9ad0f8', '#4d4a3f', 0.58);
     root.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight('#fff2d6', 1.75);
+    const sunLight = new THREE.DirectionalLight('#fff5df', 2.35);
     sunLight.position.set(36, 42, 34);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
@@ -840,32 +882,36 @@ window.WorldBuilder = (() => {
     root.add(sunLight);
     root.add(sunLight.target);
 
-    const fillLight = new THREE.DirectionalLight('#8ec0e8', 0.48);
+    const fillLight = new THREE.DirectionalLight('#7db6eb', 0.32);
     fillLight.position.set(-40, 22, -26);
     root.add(fillLight);
 
-    // Procedural envMap for sky-reflecting wet puddles & boat glass
+    // High-contrast procedural envMap for cars, train windows, wet puddles, rails & boat glass
     const envCache = {
-      morning: makeEnvTex('#5d9ad0', '#e9efe8', '#6e7b72', '#fff7e0', -0.55),
-      afternoon: makeEnvTex('#3e85c8', '#cfe4f2', '#64766c', '#fff4d4', 0.45),
-      sunset: makeEnvTex('#3d4e7a', '#f29e6f', '#5a4e4d', '#ffd29a', -0.3),
-      twilight: makeEnvTex('#142442', '#39557a', '#1d2934', '#ffd8a8', -0.35)
+      morning: makeEnvTex('#3580c8', '#f7efe2', '#2f3b38', '#fff6dc', -0.55, '#98cae8'),
+      afternoon: makeEnvTex('#1d68c0', '#e4f2fb', '#2e3b38', '#fff7dc', 0.45, '#6bb2e6'),
+      sunset: makeEnvTex('#202759', '#ff9a5a', '#2b2430', '#ffd088', -0.35, '#e86a7c'),
+      twilight: makeEnvTex('#0c1736', '#6e5274', '#121824', '#ffbe8c', -0.35, '#3e3260')
     };
     scene.environment = envCache.afternoon;
 
-    // ─── Sky Dome ShaderMaterial (Rayleigh/Mie) ──────────────────────────
+    // ─── Sky Dome ShaderMaterial (Rayleigh/Mie + Procedural Cumulus) ────
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: {
-        uZenith: { value: new THREE.Color('#2f73b8') },
-        uMid: { value: new THREE.Color('#78b4de') },
-        uHorizon: { value: new THREE.Color('#d8e9f2') },
-        uGround: { value: new THREE.Color('#8ea9b8') },
-        uSunColor: { value: new THREE.Color('#fff1cc') },
+        uTime: { value: 0 },
+        uZenith: { value: new THREE.Color('#1b62b8') },
+        uMid: { value: new THREE.Color('#5aa6e0') },
+        uHorizon: { value: new THREE.Color('#cfe6f7') },
+        uGround: { value: new THREE.Color('#5f7e96') },
+        uSunColor: { value: new THREE.Color('#fff5df') },
         uSunDir: { value: new THREE.Vector3(0.55, 0.56, 0.62).normalize() },
-        uMieStrength: { value: 0.45 }
+        uMieStrength: { value: 0.48 },
+        uCloudLit: { value: new THREE.Color('#fffaf2') },
+        uCloudShadow: { value: new THREE.Color('#7ca6cf') },
+        uCloudOpacity: { value: 0.56 }
       },
       vertexShader: `
         varying vec3 vDir;
@@ -874,22 +920,70 @@ window.WorldBuilder = (() => {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: `
-        uniform vec3 uZenith, uMid, uHorizon, uGround, uSunColor, uSunDir;
-        uniform float uMieStrength;
+        uniform vec3 uZenith, uMid, uHorizon, uGround, uSunColor, uSunDir, uCloudLit, uCloudShadow;
+        uniform float uTime, uMieStrength, uCloudOpacity;
         varying vec3 vDir;
+
+        float cloudFbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.52;
+          v += a * (0.5 + 0.5 * (sin(p.x * 1.15 + sin(p.y * 0.92)) * cos(p.y * 1.05 - cos(p.x * 0.78))));
+          p = vec2(p.x * 1.62 - p.y * 1.18, p.x * 1.18 + p.y * 1.62) + vec2(1.7, -2.3);
+          a *= 0.5;
+          v += a * (0.5 + 0.5 * (sin(p.x * 0.98 + cos(p.y * 1.12)) * cos(p.y * 0.87 + sin(p.x * 0.84))));
+          p = vec2(p.x * 1.68 + p.y * 1.12, -p.x * 1.12 + p.y * 1.68) + vec2(-2.9, 1.4);
+          a *= 0.5;
+          v += a * (0.5 + 0.5 * sin(p.x * 1.2 + sin(p.y * 1.3)));
+          p = vec2(p.x * 1.75 - p.y * 1.05, p.x * 1.05 + p.y * 1.75) + vec2(0.8, 3.1);
+          a *= 0.5;
+          v += a * (0.5 + 0.5 * cos(p.x * 1.1 - sin(p.y * 0.9)));
+          return v;
+        }
+
         void main() {
           vec3 d = normalize(vDir);
+          vec3 sDir = normalize(uSunDir);
           float h = d.y;
           vec3 sky = mix(uHorizon, uMid, smoothstep(0.0, 0.28, max(h, 0.0)));
-          sky = mix(sky, uZenith, smoothstep(0.18, 0.88, max(h, 0.0)));
+          sky = mix(sky, uZenith, smoothstep(0.2, 0.86, max(h, 0.0)));
           sky = mix(sky, uGround, smoothstep(0.0, -0.22, h));
-          float mu = max(dot(d, normalize(uSunDir)), 0.0001);
-          float horizonBand = pow(max(1.0 - abs(h), 0.0001), 5.0);
-          sky += uSunColor * horizonBand * 0.22 * uMieStrength;
-          float mie = pow(mu, 10.0) * 0.34 + pow(mu, 72.0) * 0.45;
+
+          float mu = max(dot(d, sDir), 0.0001);
+          float horizonBand = pow(max(1.0 - abs(h), 0.0001), 5.5);
+          sky += uSunColor * horizonBand * 0.26 * uMieStrength;
+          float mie = pow(mu, 8.0) * 0.3 + pow(mu, 56.0) * 0.48;
+          sky += uSunColor * mie * uMieStrength * 0.72;
           float sunDisc = smoothstep(0.9978, 0.9994, mu);
-          sky += uSunColor * mie * uMieStrength;
-          sky = mix(sky, uSunColor * 1.45, sunDisc);
+          sky = mix(sky, uSunColor * 1.55, sunDisc);
+
+          // Procedural drifting layered coastal cumulus & high cirrus bands (zero textures)
+          if (h > 0.015 && uCloudOpacity > 0.01) {
+            vec2 cp = d.xz / (max(h, 0.07) + 0.16);
+            vec2 drift = vec2(uTime * 0.022, uTime * 0.009);
+            float base = cloudFbm(cp * 0.5 + drift);
+            float xzLen = max(length(sDir.xz), 0.001);
+            vec2 sunStep = (sDir.xz / xzLen) * 0.19;
+            float litSample = cloudFbm((cp + sunStep) * 0.5 + drift);
+
+            float cloudMask = smoothstep(0.025, 0.19, h) * smoothstep(0.96, 0.34, h);
+            float cover = smoothstep(0.45, 0.75, base) * cloudMask * uCloudOpacity;
+            float cirrus = smoothstep(0.57, 0.86, cloudFbm(cp * vec2(0.92, 0.27) + drift * 0.62 + vec2(4.2, -1.7)))
+                         * smoothstep(0.08, 0.34, h) * smoothstep(0.98, 0.42, h) * 0.28 * uCloudOpacity;
+
+            float sunFacing = clamp((base - litSample) * 4.0 + 0.46, 0.0, 1.0);
+            float fwd = pow(mu, 5.0) * 0.62 + pow(mu, 24.0) * 0.48;
+            vec3 cShadow = mix(uCloudShadow, uMid, 0.18);
+            vec3 cLit = mix(uCloudLit, uSunColor, clamp(0.32 + fwd * 0.52, 0.0, 0.85));
+            vec3 cloudCol = mix(cShadow, cLit, clamp(sunFacing * 0.84 + fwd * 0.4, 0.0, 1.0));
+            float underRim = smoothstep(0.43, 0.6, base) * (1.0 - smoothstep(0.6, 0.8, base)) * (0.3 + 0.7 * fwd);
+            cloudCol += uCloudLit * underRim * 0.42;
+
+            sky = mix(sky, mix(uHorizon, cLit, 0.68), clamp(cirrus, 0.0, 0.46));
+            sky = mix(sky, cloudCol, clamp(cover, 0.0, 0.86));
+          }
+
+          // Subtle backlit sun veil over cloud edges
+          sky += uSunColor * pow(mu, 18.0) * 0.24 * uMieStrength;
           gl_FragColor = vec4(sky, 1.0);
         }`
     });
@@ -1289,16 +1383,17 @@ window.WorldBuilder = (() => {
     const oceanMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uShallow: { value: new THREE.Color('#3ca3ab') },
-        uDeep: { value: new THREE.Color('#134f78') },
-        uSkyZenith: { value: new THREE.Color('#3d82c4') },
-        uSkyHorizon: { value: new THREE.Color('#d2e6f2') },
-        uSunColor: { value: new THREE.Color('#fff2cf') },
+        uShallow: { value: new THREE.Color('#189ab4') },
+        uDeep: { value: new THREE.Color('#073156') },
+        uSkyZenith: { value: new THREE.Color('#1b62b8') },
+        uSkyMid: { value: new THREE.Color('#5aa6e0') },
+        uSkyHorizon: { value: new THREE.Color('#cfe6f7') },
+        uSunColor: { value: new THREE.Color('#fff5df') },
         uSunDir: { value: new THREE.Vector3(0.55, 0.56, 0.62).normalize() },
-        uFogColor: { value: new THREE.Color('#c8dce8') },
-        uFogDensity: { value: 0.0072 },
-        uGlintPower: { value: 160.0 },
-        uGlintBoost: { value: 1.0 }
+        uFogColor: { value: new THREE.Color('#bdd8ec') },
+        uFogDensity: { value: 0.0055 },
+        uGlintPower: { value: 140.0 },
+        uGlintBoost: { value: 1.35 }
       },
       vertexShader: `
         uniform float uTime;
@@ -1316,7 +1411,7 @@ window.WorldBuilder = (() => {
         }`,
       fragmentShader: `
         uniform float uTime, uFogDensity, uGlintPower, uGlintBoost;
-        uniform vec3 uShallow, uDeep, uSkyZenith, uSkyHorizon, uSunColor, uSunDir, uFogColor;
+        uniform vec3 uShallow, uDeep, uSkyZenith, uSkyMid, uSkyHorizon, uSunColor, uSunDir, uFogColor;
         varying vec3 vWorldPos;
         varying float vWaveH;
 
@@ -1325,34 +1420,44 @@ window.WorldBuilder = (() => {
           // Smooth animated multi-octave wave normal
           float nx = cos(p.x * 0.21 + uTime * 1.15) * 0.024
                    + cos(p.x * 0.52 - p.y * 0.31 + uTime * 1.75) * 0.032
-                   + cos(p.x * 1.18 + p.y * 0.85 - uTime * 2.2) * 0.022;
+                   + cos(p.x * 1.18 + p.y * 0.85 - uTime * 2.2) * 0.024;
           float nz = -sin(p.y * 0.25 - uTime * 0.92) * 0.022
                    + cos(p.y * 0.64 + p.x * 0.29 - uTime * 1.5) * 0.03
-                   + sin(p.y * 1.25 - p.x * 0.72 + uTime * 2.0) * 0.02;
-          vec3 N = normalize(vec3(-nx * 2.2, 1.0, -nz * 2.2));
+                   + sin(p.y * 1.25 - p.x * 0.72 + uTime * 2.0) * 0.022;
+          vec3 N = normalize(vec3(-nx * 2.25, 1.0, -nz * 2.25));
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
+          float dist = length(cameraPosition - vWorldPos);
 
-          // Depth blend: shallow teal near seawall / cove / breakwater -> deep cerulean offshore
+          // Depth blend: shallow turquoise near seawall / cove / breakwater -> deep cobalt offshore
           float distWall = max(0.0, p.y - 26.0);
           float nearBW = 1.0 - smoothstep(0.0, 9.0, max(max(29.0 - p.x, p.x - 41.0), p.y - 38.2));
           float depthT = smoothstep(0.0, 44.0, distWall) * (1.0 - nearBW * 0.65);
           vec3 waterCol = mix(uShallow, uDeep, depthT);
 
           // Subtle subsurface wave crest glow
-          waterCol += uShallow * smoothstep(0.02, 0.22, vWaveH) * 0.14;
+          waterCol += uShallow * smoothstep(0.02, 0.22, vWaveH) * 0.16;
 
-          // Schlick Fresnel sky reflection
+          // Crisper Schlick Fresnel sky reflection (mirrors horizon -> coral/azure mid -> zenith)
           float ndv = max(dot(N, V), 0.0001);
-          float fresnel = 0.04 + 0.92 * pow(max(1.0 - ndv, 0.0001), 3.8);
-          vec3 R = reflect(-V, N);
-          vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, smoothstep(0.0, 0.65, max(R.y, 0.0)));
-          vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.88, 0.0, 0.92));
+          float fresnel = 0.05 + 0.93 * pow(max(1.0 - ndv, 0.0001), 3.35);
+          vec3 R = normalize(reflect(-V, N));
+          float ry = max(R.y, 0.0);
+          vec3 skyRefl = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.24, ry));
+          skyRefl = mix(skyRefl, uSkyZenith, smoothstep(0.2, 0.72, ry));
+          float rdl = max(dot(R, L), 0.0001);
+          float sunPath = pow(rdl, 10.0) * 0.28 + pow(rdl, 42.0) * 0.42;
+          skyRefl += uSunColor * sunPath * uGlintBoost * 0.52;
+          vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.92, 0.0, 0.95));
 
-          // Crisp specular sun glints + broad shimmer path
+          // Crisp specular sun sparkle + glittering golden shimmer path
           vec3 H = normalize(L + V);
           float ndh = max(dot(N, H), 0.0001);
-          float glint = pow(ndh, uGlintPower) * 1.6 + pow(ndh, 18.0) * 0.14;
+          float sparkleFade = smoothstep(260.0, 18.0, dist);
+          float sparkle = mix(1.0, 0.74 + 0.26 * sin(p.x * 2.9 + uTime * 3.1) * cos(p.y * 2.7 - uTime * 2.6), sparkleFade);
+          float glint = pow(ndh, max(uGlintPower, 1.0)) * 2.05 * sparkle
+                      + pow(ndh, max(uGlintPower * 0.35, 16.0)) * 0.28
+                      + pow(ndh, 14.0) * 0.14;
           col += uSunColor * glint * uGlintBoost;
 
           // Animated white shoreline foam hugging seawall, beach cove & east breakwater
@@ -1365,10 +1470,9 @@ window.WorldBuilder = (() => {
           float bwFoam = step(26.2, p.y) * smoothstep(1.8, 0.1, abs(bwEdge) + fWave * 0.5) * smoothstep(-1.2, 0.2, bwEdge);
           float foam = clamp(max(max(wallFoam * (1.0 - inBeachX), beachFoam), bwFoam), 0.0, 1.0);
           float foamBreak = 0.68 + 0.32 * sin(p.x * 2.8 - uTime * 2.4 + p.y * 1.9);
-          col = mix(col, mix(vec3(0.92, 0.96, 0.98), uSunColor, 0.15), foam * foamBreak * 0.72);
+          col = mix(col, mix(vec3(0.92, 0.96, 0.98), uSunColor, 0.22), foam * foamBreak * 0.72);
 
           // Exact exponential fog match
-          float dist = length(cameraPosition - vWorldPos);
           float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
           col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
@@ -1959,48 +2063,48 @@ window.WorldBuilder = (() => {
     // ─── Mood System: Morning, Afternoon, Sunset, Twilight (Blue Hour!) ──
     const moods = {
       morning: {
-        sunPos: [-42, 30, 32], sunColor: '#fff2d8', sunInt: 1.55,
-        hemiSky: '#b7dcf6', hemiGround: '#818c7d', hemiInt: 0.92,
-        fillColor: '#98c8ee', fillInt: 0.46,
-        fogCol: '#d5e6ee', fogDen: 0.0086,
-        skyZ: '#3f84c4', skyM: '#90c6e6', skyH: '#e8eee8', skyG: '#9fb6bf', mie: 0.5,
-        cloudCol: '#fff8ef', cloudOp: 0.72,
-        hl1: '#8baec0', hl2: '#adc5d2',
-        wShallow: '#48b2b6', wDeep: '#1a5f86', glintPow: 140, glintBoost: 0.95,
-        lhGlow: 0.45, beamOp: 0.05, lanternGlow: 0.22, rayCol: '#fff0cc', rayOp: 0.095, rayRotZ: -0.44
+        sunPos: [-44, 28, 34], sunColor: '#ffecc8', sunInt: 2.05,
+        hemiSky: '#a8d4f4', hemiGround: '#4b5549', hemiInt: 0.55,
+        fillColor: '#82b6e6', fillInt: 0.34,
+        fogCol: '#cddfe8', fogDen: 0.0062,
+        skyZ: '#296cb5', skyM: '#7cbbe2', skyH: '#f2e8da', skyG: '#688290', mie: 0.56,
+        cloudCol: '#fff3e4', cloudOp: 0.44, skyCloudLit: '#fff1dc', skyCloudShadow: '#6d8cb5', skyCloudOp: 0.54,
+        hl1: '#759eb4', hl2: '#9ab6c6',
+        wShallow: '#2da6b4', wDeep: '#0d466d', glintPow: 120, glintBoost: 1.25,
+        lhGlow: 0.48, beamOp: 0.05, lanternGlow: 0.24, rayCol: '#ffebc2', rayOp: 0.095, rayRotZ: -0.44
       },
       afternoon: {
-        sunPos: [36, 42, 34], sunColor: '#fff4da', sunInt: 1.78,
-        hemiSky: '#a8d2f0', hemiGround: '#7e7665', hemiInt: 0.85,
-        fillColor: '#8ec0e8', fillInt: 0.48,
-        fogCol: '#c8dce8', fogDen: 0.0072,
-        skyZ: '#2f73b8', skyM: '#78b4de', skyH: '#d8e9f2', skyG: '#8ea9b8', mie: 0.45,
-        cloudCol: '#fffcf6', cloudOp: 0.78,
-        hl1: '#7ea1b6', hl2: '#9ab4c4',
-        wShallow: '#3ca3ab', wDeep: '#134f78', glintPow: 160, glintBoost: 1.0,
-        lhGlow: 0.4, beamOp: 0.04, lanternGlow: 0.18, rayCol: '#ffe6ad', rayOp: 0.075, rayRotZ: 0.36
+        sunPos: [36, 42, 34], sunColor: '#fff5df', sunInt: 2.35,
+        hemiSky: '#9ad0f8', hemiGround: '#4d4a3f', hemiInt: 0.58,
+        fillColor: '#7db6eb', fillInt: 0.32,
+        fogCol: '#bdd8ec', fogDen: 0.0055,
+        skyZ: '#1b62b8', skyM: '#5aa6e0', skyH: '#cfe6f7', skyG: '#5f7e96', mie: 0.48,
+        cloudCol: '#fffcf6', cloudOp: 0.42, skyCloudLit: '#fffaf2', skyCloudShadow: '#7ca6cf', skyCloudOp: 0.56,
+        hl1: '#648ea8', hl2: '#88abc0',
+        wShallow: '#189ab4', wDeep: '#073156', glintPow: 140, glintBoost: 1.35,
+        lhGlow: 0.42, beamOp: 0.04, lanternGlow: 0.18, rayCol: '#ffe6ad', rayOp: 0.075, rayRotZ: 0.36
       },
       sunset: {
-        sunPos: [-52, 13, 44], sunColor: '#ffac6b', sunInt: 1.65,
-        hemiSky: '#d998a4', hemiGround: '#6b534e', hemiInt: 0.68,
-        fillColor: '#7289ba', fillInt: 0.42,
-        fogCol: '#cfa296', fogDen: 0.0085,
-        skyZ: '#2d3f6e', skyM: '#b56e7b', skyH: '#f5b07c', skyG: '#6e5c62', mie: 0.92,
-        cloudCol: '#ffc9a6', cloudOp: 0.82,
-        hl1: '#6e6478', hl2: '#927883',
-        wShallow: '#486c7a', wDeep: '#1c3252', glintPow: 72, glintBoost: 1.45,
-        lhGlow: 0.9, beamOp: 0.18, lanternGlow: 0.72, rayCol: '#ffb876', rayOp: 0.115, rayRotZ: -0.58
+        sunPos: [-52, 11.5, 44], sunColor: '#ffad60', sunInt: 2.25,
+        hemiSky: '#e88b9a', hemiGround: '#3e2f3d', hemiInt: 0.44,
+        fillColor: '#6d68b8', fillInt: 0.38,
+        fogCol: '#b86d7a', fogDen: 0.0062,
+        skyZ: '#1a2150', skyM: '#be4d76', skyH: '#ff9452', skyG: '#3d2e42', mie: 1.05,
+        cloudCol: '#ffb88c', cloudOp: 0.46, skyCloudLit: '#ffc07a', skyCloudShadow: '#422c5c', skyCloudOp: 0.68,
+        hl1: '#4d4468', hl2: '#7a5870',
+        wShallow: '#224d6c', wDeep: '#0c1d3d', glintPow: 64, glintBoost: 1.85,
+        lhGlow: 0.98, beamOp: 0.22, lanternGlow: 0.82, rayCol: '#ffab66', rayOp: 0.125, rayRotZ: -0.58
       },
       twilight: {
-        sunPos: [-40, 14, -18], sunColor: '#98b4e6', sunInt: 0.58,
-        hemiSky: '#3b5b92', hemiGround: '#1e2736', hemiInt: 0.54,
-        fillColor: '#5678b2', fillInt: 0.38,
-        fogCol: '#243a5a', fogDen: 0.0094,
-        skyZ: '#0c1a36', skyM: '#1e3c69', skyH: '#446894', skyG: '#1c2b42', mie: 0.34,
-        cloudCol: '#607ba3', cloudOp: 0.52,
-        hl1: '#1f324d', hl2: '#2f4868',
-        wShallow: '#1b4764', wDeep: '#0d223d', glintPow: 95, glintBoost: 0.65,
-        lhGlow: 1.35, beamOp: 0.28, lanternGlow: 1.05, rayCol: '#88aae0', rayOp: 0.0, rayRotZ: -0.4
+        sunPos: [-40, 11, -18], sunColor: '#b098d8', sunInt: 0.62,
+        hemiSky: '#4b5c96', hemiGround: '#1b1f2e', hemiInt: 0.42,
+        fillColor: '#6872b8', fillInt: 0.34,
+        fogCol: '#2d2e4c', fogDen: 0.0072,
+        skyZ: '#1a2b4a', skyM: '#3e3260', skyH: '#5e4c72', skyG: '#181d2c', mie: 0.42,
+        cloudCol: '#6d5b86', cloudOp: 0.34, skyCloudLit: '#9a708c', skyCloudShadow: '#1e2240', skyCloudOp: 0.52,
+        hl1: '#232844', hl2: '#3a3458',
+        wShallow: '#1e3d5e', wDeep: '#0a1730', glintPow: 84, glintBoost: 0.95,
+        lhGlow: 1.4, beamOp: 0.3, lanternGlow: 1.12, rayCol: '#9e88d4', rayOp: 0.0, rayRotZ: -0.4
       }
     };
 
@@ -2026,6 +2130,9 @@ window.WorldBuilder = (() => {
       skyMat.uniforms.uSunColor.value.set(m.sunColor);
       skyMat.uniforms.uSunDir.value.set(m.sunPos[0], m.sunPos[1], m.sunPos[2]).normalize();
       skyMat.uniforms.uMieStrength.value = m.mie;
+      skyMat.uniforms.uCloudLit.value.set(m.skyCloudLit);
+      skyMat.uniforms.uCloudShadow.value.set(m.skyCloudShadow);
+      skyMat.uniforms.uCloudOpacity.value = m.skyCloudOp;
       scene.background = new THREE.Color(m.skyH);
 
       for (let i = 0; i < clouds.length; i++) {
@@ -2038,6 +2145,7 @@ window.WorldBuilder = (() => {
       oceanMat.uniforms.uShallow.value.set(m.wShallow);
       oceanMat.uniforms.uDeep.value.set(m.wDeep);
       oceanMat.uniforms.uSkyZenith.value.set(m.skyZ);
+      oceanMat.uniforms.uSkyMid.value.set(m.skyM);
       oceanMat.uniforms.uSkyHorizon.value.set(m.skyH);
       oceanMat.uniforms.uSunColor.value.set(m.sunColor);
       oceanMat.uniforms.uSunDir.value.copy(skyMat.uniforms.uSunDir.value);
@@ -2075,6 +2183,7 @@ window.WorldBuilder = (() => {
       const d = Math.min(0.05, dt || 0.016);
       const motion = reduceMotion ? 0.2 : 1.0;
 
+      skyMat.uniforms.uTime.value = t * (reduceMotion ? 0.25 : 1.0);
       oceanMat.uniforms.uTime.value = t * (reduceMotion ? 0.35 : 1.0);
       beacon.rotation.y = t * (reduceMotion ? 0.22 : 0.78);
 

@@ -14,19 +14,48 @@ window.ProceduralTextures = (() => {
   function asphalt(rx = 1, ry = 1) {
     const k = `asph_${rx}_${ry}`; if (cache[k]) return cache[k];
     const c = makeCanvas(512, 512), g = c.getContext('2d'), r = seeded(101);
-    g.fillStyle = '#6d7378'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 36; i++) {
-      const x = r() * 512, y = r() * 512, rad = 30 + r() * 88;
-      const gr = g.createRadialGradient(x, y, 4, x, y, rad);
-      gr.addColorStop(0, r() > 0.5 ? 'rgba(54,60,64,0.22)' : 'rgba(150,156,160,0.18)');
-      gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#343940'; g.fillRect(0, 0, 512, 512);
+    // Subtle warm/cool coastal damp & weathered patches (tile-wrapped cleanly)
+    for (let i = 0; i < 40; i++) {
+      const x = r() * 512, y = r() * 512, rad = 32 + r() * 92;
+      const mode = r();
+      const tint = mode < 0.42 ? 'rgba(20,24,30,0.30)' : (mode < 0.72 ? 'rgba(72,76,82,0.16)' : (mode < 0.88 ? 'rgba(58,52,48,0.16)' : 'rgba(34,46,56,0.20)'));
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+        const px = x + ox, py = y + oy;
+        if (px + rad < 0 || px - rad > 512 || py + rad < 0 || py - rad > 512) continue;
+        const gr = g.createRadialGradient(px, py, 4, px, py, rad);
+        gr.addColorStop(0, tint);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(px, py, rad, 0, Math.PI * 2); g.fill();
+      }
     }
-    for (let i = 0; i < 12000; i++) {
-      const v = 70 + Math.floor(r() * 112);
-      g.fillStyle = `rgba(${v},${v + 2},${v + 4},0.28)`; g.fillRect(r() * 512, r() * 512, r() > 0.85 ? 2 : 1.3, 1.5);
+    // Subtle darker tire tracks along center lanes (seamless vertically)
+    [138, 212, 300, 374].forEach((tx) => {
+      const tw = 34;
+      const gr = g.createLinearGradient(tx - tw, 0, tx + tw, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,0)');
+      gr.addColorStop(0.5, 'rgba(18,21,26,0.20)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(tx - tw, 0, tw * 2, 512);
+    });
+    // Fine mineral aggregate speckle (dark basalt + slate + subtle quartz fleck)
+    for (let i = 0; i < 15000; i++) {
+      const rnd = r();
+      const v = rnd > 0.90 ? 110 + Math.floor(r() * 58) : 28 + Math.floor(r() * 68);
+      const warm = rnd > 0.92 ? 6 : 0;
+      g.fillStyle = `rgba(${v + warm},${v + 2},${v + (rnd > 0.92 ? 0 : 6)},${rnd > 0.90 ? 0.24 : 0.32})`;
+      g.fillRect(r() * 512, r() * 512, rnd > 0.86 ? 2 : 1.3, 1.5);
     }
-    g.strokeStyle = 'rgba(36,40,44,0.34)'; g.lineWidth = 1.2;
-    for (let i = 0; i < 4; i++) { let x = r() * 512, y = r() * 512; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 9; s++) { x += (r() - 0.5) * 28; y += (r() - 0.5) * 28; g.lineTo(x, y); } g.stroke(); }
+    // Slightly stronger tar-sealed cracks with faint weathered halo
+    for (let i = 0; i < 6; i++) {
+      let x = r() * 512, y = r() * 512;
+      const pts = [[x, y]];
+      for (let s = 0; s < 11; s++) { x += (r() - 0.5) * 34; y += (r() - 0.5) * 34; pts.push([x, y]); }
+      g.strokeStyle = 'rgba(14,16,20,0.28)'; g.lineWidth = 3.2;
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let s = 1; s < pts.length; s++) g.lineTo(pts[s][0], pts[s][1]); g.stroke();
+      g.strokeStyle = 'rgba(12,14,18,0.62)'; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let s = 1; s < pts.length; s++) g.lineTo(pts[s][0], pts[s][1]); g.stroke();
+    }
     return (cache[k] = tex(c, rx, ry, true, true));
   }
 

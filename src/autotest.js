@@ -211,11 +211,12 @@ window.ShiokazeAutopilot = (() => {
       const st2Zone = WH.getZoneName(0, -126.5);
       record('Articulated loop train + stn2', !!ir && irState.doorProg >= 0 && st2Zone === 'Kaze no Sato Station', st2Zone);
 
-      // 11d. v5 Realism, Offline Music & NPC Voice Systems
+      // 11d. v5 Realism, Offline Music & NPC Voice Systems + v6 GTA 6 Coastal Realism
       const musicOk = !!window.ShiokazeMusic && typeof window.ShiokazeMusic.setContext === 'function' && typeof window.ShiokazeMusic.setVolume === 'function';
       const voiceOk = !!window.ShiokazeVoice && typeof window.ShiokazeVoice.speak === 'function' && typeof window.ShiokazeVoice.setVolume === 'function';
       const atmoOk = !!refs.atmosphere && !!refs.atmosphere.fireflies && !!refs.atmosphere.root;
-      record('v5 Music, Voice & Atmosphere', musicOk && voiceOk && atmoOk, `fireflies=${atmoOk ? refs.atmosphere.fireflies.geometry.attributes.position.count : 0}`);
+      const realOk = !!refs.realism && refs.realism.palmCount >= 16 && refs.realism.puddleCount >= 6 && refs.realism.lampCount >= 8;
+      record('v5/v6 Audio, Fireflies & Palms', musicOk && voiceOk && atmoOk && realOk, `palms=${realOk ? refs.realism.palmCount : 0}, puddles=${realOk ? refs.realism.puddleCount : 0}`);
 
       // 12. Return player cleanly to Shiokaze Station looking right at the rounded Blender 2-coach train!
       player.setCameraView('third');

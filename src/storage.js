@@ -28,7 +28,7 @@ window.ShiokazeStorage = (() => {
       voiceVolume: 0.75,
       showFps: false,
       quality: isLowRam ? 'low' : (isMobile ? 'medium' : 'high'),
-      mood: 'afternoon',
+      mood: 'sunset',
       cameraView: 'third'
     }
   };

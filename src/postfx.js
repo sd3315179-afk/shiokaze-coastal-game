@@ -40,10 +40,10 @@ window.ShiokazePostFX = (() => {
 
     function applyMoodUniforms(m) {
       if (!mat) return;
-      if (m === 'sunset') { mat.uniforms.uBloomStrength.value = 0.34; mat.uniforms.uWarmth.value = 0.09; mat.uniforms.uExposure.value = 1.07; }
-      else if (m === 'twilight') { mat.uniforms.uBloomStrength.value = 0.42; mat.uniforms.uWarmth.value = -0.04; mat.uniforms.uExposure.value = 1.04; }
-      else if (m === 'morning') { mat.uniforms.uBloomStrength.value = 0.22; mat.uniforms.uWarmth.value = 0.02; mat.uniforms.uExposure.value = 1.09; }
-      else { mat.uniforms.uBloomStrength.value = 0.25; mat.uniforms.uWarmth.value = 0.04; mat.uniforms.uExposure.value = 1.05; }
+      if (m === 'sunset') { mat.uniforms.uBloomStrength.value = 0.44; mat.uniforms.uWarmth.value = 0.14; mat.uniforms.uExposure.value = 1.09; }
+      else if (m === 'twilight') { mat.uniforms.uBloomStrength.value = 0.52; mat.uniforms.uWarmth.value = -0.05; mat.uniforms.uExposure.value = 1.06; }
+      else if (m === 'morning') { mat.uniforms.uBloomStrength.value = 0.28; mat.uniforms.uWarmth.value = 0.04; mat.uniforms.uExposure.value = 1.08; }
+      else { mat.uniforms.uBloomStrength.value = 0.30; mat.uniforms.uWarmth.value = 0.05; mat.uniforms.uExposure.value = 1.06; }
     }
 
     function ensureInit() {
@@ -137,19 +137,21 @@ window.ShiokazePostFX = (() => {
               col *= uExposure;
 
               float luma = dot(max(col, 0.0), LUMA);
-              col = mix(
-                col * vec3(0.96, 0.98, 1.04),
-                col * vec3(1.04 + uWarmth, 1.01, 0.96 - uWarmth * 0.5),
-                smoothstep(0.25, 0.85, luma)
-              );
+              // GTA 6 signature teal-indigo shadow / warm coral-amber highlight split-tone
+              vec3 shadowTint = mix(vec3(0.90, 0.96, 1.08), vec3(0.95, 0.90, 1.06), max(0.0, uWarmth * 3.0));
+              vec3 hiTint = vec3(1.06 + uWarmth * 0.9, 1.00 - uWarmth * 0.1, 0.94 - uWarmth * 0.55);
+              col = mix(col * shadowTint, col * hiTint, smoothstep(0.20, 0.82, luma));
 
-              col = mix(clamp(col, 0.0, 1.0), aces(col * 1.16), 0.5);
-              col *= mix(0.86, 1.0, smoothstep(0.92, 0.24, r2));
-              col += grain(vUv, uTime) * 0.01;
+              // Rich ACES filmic tone curve + crisp micro-contrast
+              col = mix(clamp(col, 0.0, 1.0), aces(col * 1.24), 0.72);
+              float satL = dot(col, LUMA);
+              col = mix(vec3(satL), col, 1.12);
+              col *= mix(0.84, 1.0, smoothstep(0.90, 0.22, r2));
+              col += grain(vUv, uTime) * 0.008;
 
               // Guard pow() base >= 1e-4 to prevent log2(0.0) NaN on Adreno/Mali GPUs
               vec3 safeCol = clamp(col, 0.0001, 1.0);
-              gl_FragColor = vec4(clamp(pow(safeCol, vec3(0.95)), 0.0, 1.0), 1.0);
+              gl_FragColor = vec4(clamp(pow(safeCol, vec3(0.94)), 0.0, 1.0), 1.0);
             }`
         });
         fsScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));

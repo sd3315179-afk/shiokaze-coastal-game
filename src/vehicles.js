@@ -142,19 +142,19 @@ window.VehicleBuilder = (() => {
     const bodyTilt = new THREE.Group(); // receives subtle accel pitch & corner roll
     root.add(bodyTilt);
 
-    // Materials — glossy coastal turquoise & warm cream
-    const paintMat = new THREE.MeshStandardMaterial({ color: 0x2d8fa3, metalness: 0.35, roughness: 0.24 });
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf4ede0, metalness: 0.22, roughness: 0.28 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6edf0, metalness: 0.92, roughness: 0.12 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x152834, metalness: 0.9, roughness: 0.08, transparent: true, opacity: 0.66, side: THREE.DoubleSide });
-    const trimDarkMat = new THREE.MeshStandardMaterial({ color: 0x21272d, metalness: 0.2, roughness: 0.68 });
-    const seatLeatherMat = new THREE.MeshStandardMaterial({ color: 0xdcc7ab, metalness: 0.04, roughness: 0.62 });
-    const seatAccentMat = new THREE.MeshStandardMaterial({ color: 0x28323a, metalness: 0.08, roughness: 0.72 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, metalness: 0.05, roughness: 0.88 });
-    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xd45b48, metalness: 0.4, roughness: 0.4 });
-    const headLensMat = new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffeeb8, emissiveIntensity: 1.0, metalness: 0.3, roughness: 0.12 });
-    const tailLensMat = new THREE.MeshStandardMaterial({ color: 0xbc2828, emissive: 0x991616, emissiveIntensity: 0.65, metalness: 0.25, roughness: 0.2 });
-    const amberLensMat = new THREE.MeshStandardMaterial({ color: 0xf2a33a, emissive: 0xd47d18, emissiveIntensity: 0.35, roughness: 0.25 });
+    // Materials — glossy metallic coastal-teal clearcoat, pearl cream & mirror-tinted glass
+    const paintMat = new THREE.MeshStandardMaterial({ color: 0x0d7d99, metalness: 0.72, roughness: 0.13, envMapIntensity: 2.0 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf6efe2, metalness: 0.35, roughness: 0.18, envMapIntensity: 1.6 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xedf3f6, metalness: 0.96, roughness: 0.08, envMapIntensity: 2.2 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0e1d2b, metalness: 0.94, roughness: 0.05, envMapIntensity: 2.4, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+    const trimDarkMat = new THREE.MeshStandardMaterial({ color: 0x21272d, metalness: 0.2, roughness: 0.62, envMapIntensity: 0.85 });
+    const seatLeatherMat = new THREE.MeshStandardMaterial({ color: 0xdcc7ab, metalness: 0.04, roughness: 0.60, envMapIntensity: 0.7 });
+    const seatAccentMat = new THREE.MeshStandardMaterial({ color: 0x28323a, metalness: 0.08, roughness: 0.70 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1d21, metalness: 0.04, roughness: 0.88 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xd45b48, metalness: 0.48, roughness: 0.32, envMapIntensity: 1.3 });
+    const headLensMat = new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffeeb8, emissiveIntensity: 1.65, metalness: 0.3, roughness: 0.10, envMapIntensity: 1.8 });
+    const tailLensMat = new THREE.MeshStandardMaterial({ color: 0xbc2828, emissive: 0xb81a1a, emissiveIntensity: 1.35, metalness: 0.25, roughness: 0.16, envMapIntensity: 1.5 });
+    const amberLensMat = new THREE.MeshStandardMaterial({ color: 0xf2a33a, emissive: 0xd47d18, emissiveIntensity: 0.65, roughness: 0.22 });
 
     // Soft grounded contact shadow
     const shadowMat = new THREE.MeshBasicMaterial({ map: PT.contactShadowTex(), transparent: true, opacity: 0.82, depthWrite: false });
@@ -165,7 +165,14 @@ window.VehicleBuilder = (() => {
 
     // Ultra-fast Blender 5.3.0 hero body shell (only 3-4 draw calls instead of ~50!)
     if (window.BlenderAssets && window.BlenderAssets.create) {
-      const blCar = window.BlenderAssets.create('coastal_coupe', { castShadow: true, receiveShadow: true });
+      const blPaintMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.56, roughness: 0.16, envMapIntensity: 1.95 });
+      const blChromeMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.96, roughness: 0.09, envMapIntensity: 2.15 });
+      const blEmissiveMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.18, roughness: 0.24, emissive: new THREE.Color('#ffd098'), emissiveIntensity: 0.85 });
+      const blCar = window.BlenderAssets.create('coastal_coupe', {
+        castShadow: true,
+        receiveShadow: true,
+        materials: { opaque: blPaintMat, metal: blChromeMat, glass: glassMat, emissive: blEmissiveMat }
+      });
       if (blCar) {
         blCar.rotation.y = Math.PI;
         bodyTilt.add(blCar);
@@ -608,14 +615,14 @@ window.VehicleBuilder = (() => {
   function buildCoastalScooter() {
     const g = new THREE.Group();
 
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf6efe2, metalness: 0.18, roughness: 0.30 });
-    const coralMat = new THREE.MeshStandardMaterial({ color: 0xdf6b57, metalness: 0.20, roughness: 0.34 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6edf0, metalness: 0.9, roughness: 0.14 });
-    const saddleMat = new THREE.MeshStandardMaterial({ color: 0x8f5d3c, metalness: 0.05, roughness: 0.68 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e2124, roughness: 0.88 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: 0.6 });
-    const lensMat = new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe4a8, emissiveIntensity: 0.65, roughness: 0.14 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xc9352b, emissive: 0x8a1818, emissiveIntensity: 0.45, roughness: 0.22 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf7f1e6, metalness: 0.34, roughness: 0.18, envMapIntensity: 1.65 });
+    const coralMat = new THREE.MeshStandardMaterial({ color: 0xe35f4b, metalness: 0.60, roughness: 0.16, envMapIntensity: 1.9 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xedf3f6, metalness: 0.95, roughness: 0.09, envMapIntensity: 2.15 });
+    const saddleMat = new THREE.MeshStandardMaterial({ color: 0x8a5636, metalness: 0.05, roughness: 0.60, envMapIntensity: 0.65 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1d21, metalness: 0.04, roughness: 0.86 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x22272c, metalness: 0.18, roughness: 0.54 });
+    const lensMat = new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe4a8, emissiveIntensity: 1.25, metalness: 0.25, roughness: 0.10 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xc9352b, emissive: 0xa81c18, emissiveIntensity: 0.95, metalness: 0.2, roughness: 0.18 });
 
     // Soft contact shadow
     const sh = new THREE.Mesh(

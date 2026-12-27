@@ -97,18 +97,19 @@ window.PlayerController = (() => {
     const body = new THREE.Group();
     root.add(body);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c7a6, roughness: 0.56 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x26201f, roughness: 0.62 });
-    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x3b626d, roughness: 0.66 });
-    const teeMat = new THREE.MeshStandardMaterial({ color: 0xf5efe2, roughness: 0.72 });
-    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xdf6b57, roughness: 0.74 });
-    const jeansMat = new THREE.MeshStandardMaterial({ color: 0x2f435a, roughness: 0.78 });
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x556f88, roughness: 0.76 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x2a3b4c, roughness: 0.62 });
-    const soleMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e4, roughness: 0.78 });
-    const beltMat = new THREE.MeshStandardMaterial({ color: 0x4f3524, roughness: 0.58 });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x2a3d52, roughness: 0.68 });
-    const capCreamMat = new THREE.MeshStandardMaterial({ color: 0xf3ebda, roughness: 0.68 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b692, roughness: 0.50, envMapIntensity: 0.55 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1514, roughness: 0.48, metalness: 0.08 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1f2e38, roughness: 0.44, metalness: 0.14, envMapIntensity: 0.95 });
+    const teeMat = new THREE.MeshStandardMaterial({ color: 0xf2ede4, roughness: 0.68 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xd94c4c, roughness: 0.62 });
+    const jeansMat = new THREE.MeshStandardMaterial({ color: 0x1c2838, roughness: 0.72, envMapIntensity: 0.45 });
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x3b4e66, roughness: 0.70 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1d252e, roughness: 0.42, metalness: 0.12 });
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.65 });
+    const beltMat = new THREE.MeshStandardMaterial({ color: 0x362318, roughness: 0.44, metalness: 0.12 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x18222e, roughness: 0.52, metalness: 0.08 });
+    const capCreamMat = new THREE.MeshStandardMaterial({ color: 0xf0e9dc, roughness: 0.56 });
+    const shadesMat = new THREE.MeshStandardMaterial({ color: 0x0a1018, metalness: 0.96, roughness: 0.05, envMapIntensity: 2.3 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1c1918 });
     const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const blushMat = new THREE.MeshBasicMaterial({ color: 0xe89b90, transparent: true, opacity: 0.42 });
@@ -259,13 +260,14 @@ window.PlayerController = (() => {
 
     [-1, 1].forEach((side, idx) => {
       const shoulder = new THREE.Group();
-      shoulder.position.set(side * 0.225, 0.41, 0);
+      shoulder.position.set(side * 0.205, 0.405, 0);
       torso.add(shoulder);
 
-      const sCap = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), jacketMat);
+      const sCap = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), jacketMat);
+      sCap.scale.set(0.92, 0.86, 0.90);
       shoulder.add(sCap);
 
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.26, 10), jacketMat);
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.26, 10), jacketMat);
       upperArm.position.y = -0.13;
       upperArm.castShadow = true;
       shoulder.add(upperArm);
@@ -350,7 +352,16 @@ window.PlayerController = (() => {
       blush.scale.set(1.2, 0.65, 0.2);
       blush.position.set(ex * 1.45, 0.142, -0.124);
       headPivot.add(blush);
+      // Sleek GTA Vice-Coastal reflective aviator sunglasses lenses
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.012, 14), shadesMat);
+      lens.rotation.x = Math.PI / 2;
+      lens.scale.set(1.18, 1.0, 0.86);
+      lens.position.set(ex, 0.178, -0.138);
+      headPivot.add(lens);
     });
+    const shadesBridge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.009, 0.01), shadesMat);
+    shadesBridge.position.set(0, 0.184, -0.142);
+    headPivot.add(shadesBridge);
 
     // Stylized dark espresso hair covering back & sides cleanly
     const hairMain = new THREE.Mesh(new THREE.SphereGeometry(0.148, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.66), hairMat);

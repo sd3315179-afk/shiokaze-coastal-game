@@ -9,7 +9,7 @@
     preserveDrawingBuffer: false
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.02;
   if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -29,6 +29,7 @@
   window.WorldCollision.clear();
   const world = window.WorldBuilder.build(scene);
   const atmosphere = window.ShiokazeAtmosphere ? window.ShiokazeAtmosphere.build(scene) : null;
+  const realism = window.ShiokazeRealism ? window.ShiokazeRealism.build(scene) : null;
   const town = window.TownBuilder.build(scene);
   const railway = window.RailwayBuilder.build(scene);
   const islandRail = window.IslandRail ? window.IslandRail.build(scene) : null;
@@ -100,7 +101,13 @@
     camera.updateProjectionMatrix();
     usePostFX = isHigh;
     if (world.anim && world.anim.sunLight) {
-      world.anim.sunLight.castShadow = !isLow;
+      const sl = world.anim.sunLight;
+      sl.castShadow = !isLow;
+      const targetSz = isHigh ? 2048 : 1024;
+      if (sl.shadow && sl.shadow.mapSize.width !== targetSz) {
+        sl.shadow.mapSize.set(targetSz, targetSz);
+        if (sl.shadow.map) { sl.shadow.map.dispose(); sl.shadow.map = null; }
+      }
     }
     applyRenderScale();
   }
@@ -157,7 +164,7 @@
 
   const refs = {
     state, save, scene, camera, renderer, postFX,
-    world, atmosphere, town, railway, islandRail, interiors, village, vehicles, npcs, player,
+    world, atmosphere, realism, town, railway, islandRail, interiors, village, vehicles, npcs, player,
     audio: window.ShiokazeAudio,
     music,
     voice,
@@ -308,6 +315,9 @@
     world.update(elapsed, dt, state.settings.reduceMotion);
     if (atmosphere && atmosphere.update) {
       atmosphere.update(elapsed, dt, player.pos, state.settings.mood || 'afternoon', state.settings.reduceMotion);
+    }
+    if (realism && realism.update) {
+      realism.update(elapsed, dt, state.settings.mood || 'afternoon', state.settings.reduceMotion);
     }
     town.update(elapsed, state.settings.reduceMotion);
     interiors.update(dt, player.pos);
