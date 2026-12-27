@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>SHIOKAZE — Phase 2 Minimal Prototype</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1e3545; font-family: system-ui, -apple-system, sans-serif; }
+    #host { position: fixed; inset: 0; }
+    #hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10;
+    }
+    .pill {
+      background: rgba(14, 24, 34, 0.72); color: #f6f2e8; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px; padding: 8px 12px; font-size: 12px; line-height: 1.35; backdrop-filter: blur(8px);
+    }
+    #joyZone {
+      position: fixed; left: 20px; bottom: 24px; width: 108px; height: 108px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.32);
+      display: flex; align-items: center; justify-content: center; touch-action: none; z-index: 12;
+    }
+    #joyKnob {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(246, 242, 232, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    #hint {
+      position: fixed; right: 12px; bottom: 20px; left: 142px; color: #f6f2e8; font-size: 11px;
+      background: rgba(14, 24, 34, 0.72); padding: 7px 10px; border-radius: 10px; pointer-events: none; z-index: 10;
+      text-align: center; backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body>
+  <div id="host"></div>
+  <div id="hud">
+    <div class="pill" id="protoStatus">Phase 2 Prototype · Booting…</div>
+    <div class="pill" id="protoMetrics">FPS: -- · Calls: -- · Tris: --</div>
+  </div>
+  <div id="joyZone" aria-label="Touch movement joystick"><div id="joyKnob"></div></div>
+  <div id="hint">Drag right side to look · WASD / Joystick to walk</div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script>
+    (() => {
+      const host = document.getElementById('host');
+      const statusEl = document.getElementById('protoStatus');
+      const metricsEl = document.getElementById('protoMetrics');
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#9ecbe3');
+      scene.fog = new THREE.Fog('#c8e1ee', 18, 65);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.rotation.order = 'YXZ';
+
+      // Basic coastal daylight (hemisphere + sun)
+      scene.add(new THREE.HemisphereLight(0xdff0ff, 0x7c7465, 0.85));
+      const sun = new THREE.DirectionalLight(0xfff1d6, 1.25);
+      sun.position.set(10, 14, 8);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      scene.add(sun);
+
+      // Ground floor
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(40, 40),
+        new THREE.MeshStandardMaterial({ color: 0x8f9499, roughness: 0.92 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Single plaster test wall with cedar trim
+      const wallGroup = new THREE.Group();
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(6, 3.2, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0xeee5d3, roughness: 0.85 })
+      );
+      wall.position.set(0, 1.6, -5);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      wallGroup.add(wall);
+
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(6.2, 0.25, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.78 })
+      );
+      trim.position.set(0, 3.2, -5);
+      wallGroup.add(trim);
+      scene.add(wallGroup);
+
+      // First-person state
+      const pos = new THREE.Vector3(0, 1.56, 2.5);
+      let yaw = 0;
+      let pitch = 0;
+      const keys = new Set();
+      const joy = { x: 0, y: 0 };
+      let joyId = null;
+      let lookId = null;
+      let lx = 0, ly = 0, mouseLook = false;
+
+      const joyZone = document.getElementById('joyZone');
+      const joyKnob = document.getElementById('joyKnob');
+
+      function setJoy(cx, cy) {
+        const r = joyZone.getBoundingClientRect();
+        const maxR = r.width * 0.36;
+        let dx = cx - (r.left + r.width / 2);
+        let dy = cy - (r.top + r.height / 2);
+        const len = Math.hypot(dx, dy);
+        if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+        joy.x = dx / maxR; joy.y = dy / maxR;
+        joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      }
+      function resetJoy() { joy.x = 0; joy.y = 0; joyId = null; joyKnob.style.transform = 'translate(0,0)'; }
+
+      joyZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (joyId === null && e.changedTouches[0]) { joyId = e.changedTouches[0].identifier; setJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }
+      }, { passive: false });
+      joyZone.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) if (t.identifier === joyId) { e.preventDefault(); setJoy(t.clientX, t.clientY); }
+      }, { passive: false });
+      joyZone.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) if (t.identifier === joyId) resetJoy();
+      });
+
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier !== joyId && lookId === null) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; break; }
+        }
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookId) {
+            yaw -= (t.clientX - lx) * 0.005;
+            pitch = Math.max(-1.1, Math.min(1.1, pitch - (t.clientY - ly) * 0.0045));
+            lx = t.clientX; ly = t.clientY;
+          }
+        }
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+      });
+
+      renderer.domElement.addEventListener('mousedown', (e) => { mouseLook = true; lx = e.clientX; ly = e.clientY; });
+      window.addEventListener('mousemove', (e) => {
+        if (!mouseLook) return;
+        yaw -= (e.clientX - lx) * 0.0045;
+        pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.clientY - ly) * 0.004));
+        lx = e.clientX; ly = e.clientY;
+      });
+      window.addEventListener('mouseup', () => { mouseLook = false; });
+      window.addEventListener('keydown', (e) => keys.add(e.code));
+      window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Simple wall collision (keep player 0.45m off test wall at z=-5, x=-3..3)
+      function resolveWall(nx, nz) {
+        let x = Math.max(-18, Math.min(18, nx));
+        let z = Math.max(-18, Math.min(18, nz));
+        if (x > -3.45 && x < 3.45 && z > -5.65 && z < -4.35) {
+          if (pos.z >= -4.35) z = -4.35;
+          else z = -5.65;
+        }
+        return { x, z };
+      }
+
+      let prev = performance.now();
+      let fpsFrames = 0;
+      let fpsTimer = 0;
+      let curFps = 0;
+
+      window.__PROTO__ = {
+        getState: () => ({ pos: [pos.x, pos.y, pos.z], yaw, pitch, fps: curFps, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+        ready: true
+      };
+
+      function tick(now) {
+        requestAnimationFrame(tick);
+        const dt = Math.min(0.05, (now - prev) / 1000);
+        prev = now;
+
+        const kbF = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+        const kbR = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+        const mx = joy.x + kbR;
+        const my = joy.y - kbF;
+        if (Math.hypot(mx, my) > 0.08) {
+          const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+          const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+          const dx = fx * (-my) + rx * mx;
+          const dz = fz * (-my) + rz * mx;
+          const len = Math.hypot(dx, dz) || 1;
+          const r = resolveWall(pos.x + (dx / len) * 3.5 * dt, pos.z + (dz / len) * 3.5 * dt);
+          pos.x = r.x; pos.z = r.z;
+        }
+
+        camera.position.copy(pos);
+        camera.rotation.set(pitch, yaw, 0);
+        renderer.render(scene, camera);
+
+        fpsFrames++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          curFps = Math.round(fpsFrames / fpsTimer);
+          fpsFrames = 0; fpsTimer = 0;
+          metricsEl.textContent = `FPS: ${curFps} · Calls: ${renderer.info.render.calls} · Tris: ${renderer.info.render.triangles}`;
+        }
+        statusEl.textContent = `Phase 2 Prototype · OK · pos (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`;
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

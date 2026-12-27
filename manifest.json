@@ -1,0 +1,17 @@
+{
+  "name": "Shiokaze — Coastal Open World",
+  "short_name": "Shiokaze",
+  "description": "Lightweight offline 3D coastal exploration & driving game inspired by Japanese seaside towns and open-world freedom.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#cde2ef",
+  "theme_color": "#2f6d8a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%232f6d8a'/%3E%3Ccircle cx='96' cy='76' r='34' fill='%23f6d6a8'/%3E%3Cpath d='M0 124 Q48 104 96 124 T192 124 V192 H0 Z' fill='%234ea3bd'/%3E%3Cpath d='M62 84 H130 M70 96 H122 M76 84 V120 M116 84 V120' stroke='%23c84a36' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
