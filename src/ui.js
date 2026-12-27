@@ -57,6 +57,16 @@ window.ShiokazeUI = (() => {
     toastTimer = window.setTimeout(() => {
       host.classList.remove('show');
     }, 2800);
+
+    // Offline NPC voice hook for spoken character dialogue (e.g. 'Kenji-san: "Welcome back!"')
+    const cfg = (state() && state().settings) || {};
+    const voiceApi = refs.voice || window.ShiokazeVoice;
+    if (voiceApi && !cfg.muted && cfg.voiceEnabled !== false) {
+      const m = String(text).match(/^([A-Za-z][A-Za-z\s\-]{1,18}):\s*["“]([^"”]+)["”]$/);
+      if (m) {
+        try { voiceApi.speak(m[1].trim(), m[2].trim()); } catch (_) {}
+      }
+    }
   }
 
   function syncHud() {
@@ -315,7 +325,35 @@ window.ShiokazeUI = (() => {
             <input type="range" id="sensRange" min="0.4" max="2.0" step="0.1" value="${cfg.sensitivity || 1}">
           </div>
 
+          <div class="sk-setting-group">
+            <div class="sk-setting-row">
+              <label for="musicVolRange">Music Volume</label>
+              <strong id="musicVolVal">${Math.round((typeof cfg.musicVolume === 'number' ? cfg.musicVolume : 0.45) * 100)}%</strong>
+            </div>
+            <input type="range" id="musicVolRange" min="0" max="1" step="0.05" value="${typeof cfg.musicVolume === 'number' ? cfg.musicVolume : 0.45}">
+          </div>
+
+          <div class="sk-setting-group">
+            <div class="sk-setting-row">
+              <label for="voiceVolRange">NPC Voice Volume</label>
+              <strong id="voiceVolVal">${Math.round((typeof cfg.voiceVolume === 'number' ? cfg.voiceVolume : 0.75) * 100)}%</strong>
+            </div>
+            <input type="range" id="voiceVolRange" min="0" max="1" step="0.05" value="${typeof cfg.voiceVolume === 'number' ? cfg.voiceVolume : 0.75}">
+          </div>
+
           <div class="sk-toggle-list">
+            <label class="sk-toggle-row">
+              <span>Background Music</span>
+              <input type="checkbox" id="musicToggle" ${cfg.musicEnabled !== false ? 'checked' : ''}>
+            </label>
+            <label class="sk-toggle-row">
+              <span>NPC Voices</span>
+              <input type="checkbox" id="voiceToggle" ${cfg.voiceEnabled !== false ? 'checked' : ''}>
+            </label>
+            <label class="sk-toggle-row">
+              <span>Show FPS</span>
+              <input type="checkbox" id="showFpsToggle" ${cfg.showFps ? 'checked' : ''}>
+            </label>
             <label class="sk-toggle-row">
               <span>Steady Camera / Hands</span>
               <input type="checkbox" id="steadyCameraToggle" ${cfg.steadyCamera ? 'checked' : ''}>
@@ -325,7 +363,7 @@ window.ShiokazeUI = (() => {
               <input type="checkbox" id="reduceMotionToggle" ${cfg.reduceMotion ? 'checked' : ''}>
             </label>
             <label class="sk-toggle-row">
-              <span>Mute Audio</span>
+              <span>Mute All Audio</span>
               <input type="checkbox" id="muteToggle" ${cfg.muted ? 'checked' : ''}>
             </label>
           </div>
@@ -378,7 +416,9 @@ window.ShiokazeUI = (() => {
       cfg.fov = v;
       fovVal.textContent = `${v}°`;
       if (refs.setFov) refs.setFov(v);
-      if (refs.applySettings) refs.applySettings(cfg);
+      else if (refs.applySettings) refs.applySettings(cfg);
+    });
+    bindSet(fovRange, 'change', () => {
       save();
     });
 
@@ -389,9 +429,67 @@ window.ShiokazeUI = (() => {
       cfg.sensitivity = v;
       sensVal.textContent = `${v.toFixed(1)}×`;
       if (refs.setSensitivity) refs.setSensitivity(v);
-      if (refs.applySettings) refs.applySettings(cfg);
+    });
+    bindSet(sensRange, 'change', () => {
       save();
     });
+
+    const musicVolRange = host.querySelector('#musicVolRange');
+    const musicVolVal = host.querySelector('#musicVolVal');
+    if (musicVolRange) {
+      bindSet(musicVolRange, 'input', () => {
+        const v = Number(musicVolRange.value);
+        cfg.musicVolume = v;
+        if (musicVolVal) musicVolVal.textContent = `${Math.round(v * 100)}%`;
+        const mApi = refs.music || window.ShiokazeMusic;
+        if (mApi && mApi.setVolume) mApi.setVolume(v);
+      });
+      bindSet(musicVolRange, 'change', () => { save(); });
+    }
+
+    const voiceVolRange = host.querySelector('#voiceVolRange');
+    const voiceVolVal = host.querySelector('#voiceVolVal');
+    if (voiceVolRange) {
+      bindSet(voiceVolRange, 'input', () => {
+        const v = Number(voiceVolRange.value);
+        cfg.voiceVolume = v;
+        if (voiceVolVal) voiceVolVal.textContent = `${Math.round(v * 100)}%`;
+        const vApi = refs.voice || window.ShiokazeVoice;
+        if (vApi && vApi.setVolume) vApi.setVolume(v);
+      });
+      bindSet(voiceVolRange, 'change', () => { save(); });
+    }
+
+    const musicToggle = host.querySelector('#musicToggle');
+    if (musicToggle) {
+      bindSet(musicToggle, 'change', () => {
+        cfg.musicEnabled = musicToggle.checked;
+        const mApi = refs.music || window.ShiokazeMusic;
+        if (mApi && mApi.setEnabled) mApi.setEnabled(!cfg.muted && cfg.musicEnabled);
+        save();
+      });
+    }
+
+    const voiceToggle = host.querySelector('#voiceToggle');
+    if (voiceToggle) {
+      bindSet(voiceToggle, 'change', () => {
+        cfg.voiceEnabled = voiceToggle.checked;
+        const vApi = refs.voice || window.ShiokazeVoice;
+        if (vApi && vApi.setEnabled) vApi.setEnabled(!cfg.muted && cfg.voiceEnabled);
+        save();
+      });
+    }
+
+    const showFpsToggle = host.querySelector('#showFpsToggle');
+    if (showFpsToggle) {
+      bindSet(showFpsToggle, 'change', () => {
+        cfg.showFps = showFpsToggle.checked;
+        const fb = document.getElementById('fpsBadge');
+        if (fb) fb.hidden = !cfg.showFps;
+        if (refs.applySettings) refs.applySettings(cfg);
+        save();
+      });
+    }
 
     const scToggle = host.querySelector('#steadyCameraToggle');
     if (scToggle) {

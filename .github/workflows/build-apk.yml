@@ -20,7 +20,7 @@ jobs:
       - name: Prepare Capacitor web bundle
         run: |
           mkdir -p www
-          cp -r index.html manifest.json sw.js vendor styles src www/
+          cp -r index.html manifest.json sw.js vendor styles src assets www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android

@@ -89,6 +89,9 @@ window.ShiokazeAutopilot = (() => {
     record('Cafe door blocks when closed', Math.abs(cafeClosed.x - (-4.4)) > 0.35 && Math.abs(cafeOpen.x - (-4.4)) < 0.05, 'blocker active/clear');
 
     // 5. Enter Cafe -> Brew Pour-Over Coffee (filter -> grounds -> pour)
+    const yenBeforeTest = state.yen;
+    const coffeesBefore = state.coffeesBrewed || 0;
+    if (state.yen < 900) state.yen = 1500;
     const startYen = state.yen;
     player.setPose(-7.3, -4.3, Math.PI / 2, -0.05);
     ui.update();
@@ -114,7 +117,7 @@ window.ShiokazeAutopilot = (() => {
       }
     }
     await wait(80);
-    const coffeeOk = state.coffeesBrewed >= 1 && state.heldDrink === 'coffee' && state.yen === startYen - 450;
+    const coffeeOk = state.coffeesBrewed >= coffeesBefore + 1 && state.heldDrink === 'coffee' && state.yen === startYen - 450;
     record('Cafe pour-over brew', coffeeOk, `yen=${state.yen}, drink=${state.heldDrink}`);
     minigames.closeModal();
 
@@ -134,6 +137,8 @@ window.ShiokazeAutopilot = (() => {
     const shopYenOk = alreadyOwnedCard ? state.yen === yenBeforeShop : state.yen === yenBeforeShop - 220;
     const shopOk = state.ownedPostcards.includes('crossing') && state.carryingBag && shopYenOk;
     record('Postcard 3D flip & buy', shopOk, `bag=${state.carryingBag}`);
+    state.yen = yenBeforeTest;
+    if (window.ShiokazeUI && window.ShiokazeUI.syncHud) window.ShiokazeUI.syncHud();
     minigames.closeModal();
 
     // 7. Enter 3rd Space: Minato Chaya (Harbour Matcha & Bakery) + stamp
@@ -181,20 +186,23 @@ window.ShiokazeAutopilot = (() => {
     const highOk = renderer.shadowMap.enabled && refs.isPostFX();
     record('Quality Low/Med/High + DRS', lowOk && medOk && highOk, `DRS=${Math.round((refs.getDynamicScale?.() || 1) * 100)}%`);
 
-    // 11. Settings modal opens with Steady Camera toggle
+    // 11. Settings modal opens with Steady Camera, Music, Voice & Show FPS controls
     ui.openSettings();
     await wait(40);
     const scEl = document.getElementById('steadyCameraToggle');
+    const musicEl = document.getElementById('musicToggle');
+    const voiceEl = document.getElementById('voiceToggle');
+    const fpsEl = document.getElementById('showFpsToggle');
     const qualBtns = document.querySelectorAll('#qualitySeg [data-quality]').length;
     ui.closeSettings();
-    record('Settings UI complete', !!scEl && qualBtns === 3, `${qualBtns} tiers + SteadyCam`);
+    record('Settings UI complete', !!scEl && !!musicEl && !!voiceEl && !!fpsEl && qualBtns === 3, `${qualBtns} tiers + Audio/FPS`);
 
-      // 11b. Expanded Map: 17 Blender 5.3.0 Assets & Distant Far-Side Kaze no Sato Village
+      // 11b. Expanded Map: 24 Blender 5.3.0 Assets & Distant Far-Side Kaze no Sato Village
       const blCount = window.BlenderAssets ? window.BlenderAssets.names().length : 0;
       const villageZone = WH.getZoneName(0, -148);
       const bridgeY = WH.getGroundHeight(-20, -142);
       const farNorth = WC.resolve(0, -172, 0.42, true);
-      record('Blender 5.3.0 hero assets', blCount >= 17, `${blCount} models loaded`);
+      record('Blender 5.3.0 hero assets', blCount >= 24, `${blCount} models loaded`);
       record('Far-side village behind hill', villageZone === 'Kaze no Sato Plaza' && bridgeY > 0.6 && farNorth.z < -160, `z=${farNorth.z.toFixed(0)}`);
 
       // 11c. Articulated 2-Coach Island Loop Railway + 2 Stations + Sliding Doors
@@ -202,6 +210,12 @@ window.ShiokazeAutopilot = (() => {
       const irState = ir ? ir.getState() : null;
       const st2Zone = WH.getZoneName(0, -126.5);
       record('Articulated loop train + stn2', !!ir && irState.doorProg >= 0 && st2Zone === 'Kaze no Sato Station', st2Zone);
+
+      // 11d. v5 Realism, Offline Music & NPC Voice Systems
+      const musicOk = !!window.ShiokazeMusic && typeof window.ShiokazeMusic.setContext === 'function' && typeof window.ShiokazeMusic.setVolume === 'function';
+      const voiceOk = !!window.ShiokazeVoice && typeof window.ShiokazeVoice.speak === 'function' && typeof window.ShiokazeVoice.setVolume === 'function';
+      const atmoOk = !!refs.atmosphere && !!refs.atmosphere.fireflies && !!refs.atmosphere.root;
+      record('v5 Music, Voice & Atmosphere', musicOk && voiceOk && atmoOk, `fireflies=${atmoOk ? refs.atmosphere.fireflies.geometry.attributes.position.count : 0}`);
 
       // 12. Return player cleanly to Shiokaze Station looking right at the rounded Blender 2-coach train!
       player.setCameraView('third');

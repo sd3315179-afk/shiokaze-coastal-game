@@ -1,8 +1,11 @@
-const CACHE_NAME = 'shiokaze-gta-v7';
+const CACHE_NAME = 'shiokaze-gta-v9';
 const ASSETS = [
   './', './index.html', './manifest.json', './styles/main.css', './vendor/three.min.js',
-  './src/storage.js', './src/audio.js', './src/worldHeight.js', './src/textures.js',
-  './src/collision.js', './src/blenderAssets.js', './src/blenderTrainAssets.js', './src/world.js', './src/town.js',
+  './assets/loading_poster.jpg', './assets/stone_tile.jpg', './assets/cedar_planks.jpg',
+  './src/storage.js', './src/audio.js', './src/music.js', './src/voice.js',
+  './src/worldHeight.js', './src/textures.js', './src/collision.js',
+  './src/blenderAssets.js', './src/blenderTrainAssets.js', './src/blenderProps.js',
+  './src/world.js', './src/atmosphere.js', './src/town.js',
   './src/railway.js', './src/islandRail.js', './src/interiors.js', './src/village.js',
   './src/vehicles.js', './src/npcs.js', './src/player.js', './src/minimap.js',
   './src/minigames.js', './src/cameraMode.js', './src/ui.js', './src/postfx.js',

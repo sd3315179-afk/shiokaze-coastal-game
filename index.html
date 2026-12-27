@@ -16,7 +16,7 @@
   <div id="canvasHost" aria-label="Shiokaze 3D Coastal World"></div>
 
   <!-- Minimal Coastal Loading Screen -->
-  <div id="loadingOverlay" aria-live="polite">
+  <div id="loadingOverlay" aria-live="polite" style="background: linear-gradient(180deg, rgba(20,40,60,0.45), rgba(14,28,42,0.72)), url('./assets/loading_poster.jpg') center/cover no-repeat;">
     <svg class="loader-crest" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <circle cx="60" cy="48" r="24" fill="#f7d7a6"/>
       <path d="M10 78 Q35 64 60 78 T110 78 V108 H10 Z" fill="#1e5c7a" opacity="0.9"/>
@@ -68,6 +68,7 @@
         </button>
       </div>
       <div class="hud-badges">
+        <div class="hud-badge" id="fpsBadge" hidden>60 FPS</div>
         <div class="hud-badge" id="speedBadge" hidden>0 km/h</div>
         <div class="hud-badge" id="bagBadge" hidden>🛍 Bag</div>
         <div class="hud-badge" id="cupBadge" hidden>☕ Coffee</div>
@@ -104,12 +105,16 @@
   <script src="./vendor/three.min.js"></script>
   <script src="./src/storage.js"></script>
   <script src="./src/audio.js"></script>
+  <script src="./src/music.js"></script>
+  <script src="./src/voice.js"></script>
   <script src="./src/worldHeight.js"></script>
   <script src="./src/textures.js"></script>
   <script src="./src/collision.js"></script>
   <script src="./src/blenderAssets.js"></script>
   <script src="./src/blenderTrainAssets.js"></script>
+  <script src="./src/blenderProps.js"></script>
   <script src="./src/world.js"></script>
+  <script src="./src/atmosphere.js"></script>
   <script src="./src/town.js"></script>
   <script src="./src/railway.js"></script>
   <script src="./src/islandRail.js"></script>

@@ -81,6 +81,7 @@ window.ShiokazeAudio = (() => {
 
   return {
     init, setMuted, updateAmbience,
+    getContext: () => ctx,
     playFootstep(s = 'pavement') {
       if (!ctx || muted) return;
       const now = ctx.currentTime; if (now - lastStep < 0.22) return; lastStep = now;

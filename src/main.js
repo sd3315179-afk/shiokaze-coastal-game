@@ -4,7 +4,7 @@
   const save = () => window.ShiokazeStorage.save(state);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: state.settings.quality === 'high',
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false
   });
@@ -28,6 +28,7 @@
   // Build world & all specialized agent modules cleanly
   window.WorldCollision.clear();
   const world = window.WorldBuilder.build(scene);
+  const atmosphere = window.ShiokazeAtmosphere ? window.ShiokazeAtmosphere.build(scene) : null;
   const town = window.TownBuilder.build(scene);
   const railway = window.RailwayBuilder.build(scene);
   const islandRail = window.IslandRail ? window.IslandRail.build(scene) : null;
@@ -36,6 +37,10 @@
   const vehicles = window.VehicleBuilder.build(scene);
   const npcs = window.TownNPCs.build(scene);
   const player = window.PlayerController.create(camera, renderer.domElement, state, vehicles);
+
+  const music = window.ShiokazeMusic || null;
+  const voice = window.ShiokazeVoice || null;
+  const fpsBadge = document.getElementById('fpsBadge');
 
   const postFX = window.ShiokazePostFX.create(renderer);
   let usePostFX = true;
@@ -46,7 +51,7 @@
   let rollingFps = 60;
 
   function tierMaxPR(q) {
-    if (q === 'low' || q === 'eco') return 0.95;
+    if (q === 'low' || q === 'eco') return 0.78;
     if (q === 'medium') return 1.25;
     return 1.75;
   }
@@ -59,6 +64,20 @@
     if (postFX && postFX.resize) postFX.resize(window.innerWidth, window.innerHeight, pr);
   }
 
+  function syncAudioServices() {
+    const s = state.settings || {};
+    const muted = !!s.muted;
+    window.ShiokazeAudio.setMuted(muted);
+    if (music) {
+      music.setEnabled(!muted && s.musicEnabled !== false);
+      music.setVolume(typeof s.musicVolume === 'number' ? s.musicVolume : 0.45);
+    }
+    if (voice) {
+      voice.setEnabled(!muted && s.voiceEnabled !== false);
+      voice.setVolume(typeof s.voiceVolume === 'number' ? s.voiceVolume : 0.75);
+    }
+  }
+
   // Bind mood across world lighting + PostFX grading
   const origSetMood = world.setMood;
   world.setMood = (m) => {
@@ -66,7 +85,8 @@
     if (postFX && postFX.setMood) postFX.setMood(m);
   };
   world.setMood(state.settings.mood || 'afternoon');
-  window.ShiokazeAudio.setMuted(!!state.settings.muted);
+  syncAudioServices();
+  if (fpsBadge) fpsBadge.hidden = !state.settings.showFps;
 
   function applyQuality(q) {
     currentQuality = (q === 'eco' ? 'low' : (['low', 'medium', 'high'].includes(q) ? q : 'high'));
@@ -75,7 +95,9 @@
     const isLow = currentQuality === 'low';
     const isHigh = currentQuality === 'high';
     renderer.shadowMap.enabled = !isLow;
-    renderer.shadowMap.type = isHigh ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.type = isHigh ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    camera.far = isLow ? 420 : (isHigh ? 900 : 600);
+    camera.updateProjectionMatrix();
     usePostFX = isHigh;
     if (world.anim && world.anim.sunLight) {
       world.anim.sunLight.castShadow = !isLow;
@@ -98,7 +120,8 @@
     setFov(cfg.fov);
     if (cfg.mood) world.setMood(cfg.mood);
     if (cfg.quality) applyQuality(cfg.quality);
-    if (typeof cfg.muted === 'boolean') window.ShiokazeAudio.setMuted(cfg.muted);
+    syncAudioServices();
+    if (fpsBadge) fpsBadge.hidden = !cfg.showFps;
     document.body.classList.toggle('reduce-motion', !!cfg.reduceMotion);
     if (player.syncProps) player.syncProps();
   }
@@ -134,8 +157,10 @@
 
   const refs = {
     state, save, scene, camera, renderer, postFX,
-    world, town, railway, islandRail, interiors, village, vehicles, npcs, player,
+    world, atmosphere, town, railway, islandRail, interiors, village, vehicles, npcs, player,
     audio: window.ShiokazeAudio,
+    music,
+    voice,
     ui: window.ShiokazeUI,
     minigames: window.ShiokazeMinigames,
     cameraMode: window.ShiokazeCamera,
@@ -182,9 +207,15 @@
   window.ShiokazeMinigames.init(refs);
   window.ShiokazeCamera.init(refs);
 
-  // Unlock Web Audio smoothly on first user interaction
+  // Unlock Web Audio, Music & Voice smoothly on first user interaction
   const unlockAudio = () => {
     window.ShiokazeAudio.init();
+    if (music) {
+      music.init(window.ShiokazeAudio.getContext ? window.ShiokazeAudio.getContext() : null);
+      music.setEnabled(!state.settings.muted && state.settings.musicEnabled !== false);
+      music.setVolume(typeof state.settings.musicVolume === 'number' ? state.settings.musicVolume : 0.45);
+      music.start();
+    }
     window.removeEventListener('pointerdown', unlockAudio);
     window.removeEventListener('keydown', unlockAudio);
   };
@@ -199,7 +230,8 @@
 
   // Diagnostic & automated playtesting hook
   window.__SHIOKAZE__ = {
-    state, player, world, town, railway, interiors, vehicles, npcs, scene, camera, renderer,
+    state, player, world, atmosphere, town, railway, islandRail, interiors, village, vehicles, npcs, scene, camera, renderer,
+    music, voice,
     ui: window.ShiokazeUI,
     minigames: window.ShiokazeMinigames,
     cameraMode: window.ShiokazeCamera,
@@ -274,12 +306,22 @@
       sl.position.set(sx + sunOffset.x, player.pos.y + sunOffset.y, sz + sunOffset.z);
     }
     world.update(elapsed, dt, state.settings.reduceMotion);
+    if (atmosphere && atmosphere.update) {
+      atmosphere.update(elapsed, dt, player.pos, state.settings.mood || 'afternoon', state.settings.reduceMotion);
+    }
     town.update(elapsed, state.settings.reduceMotion);
     interiors.update(dt, player.pos);
     if (village && village.update) village.update(elapsed, dt, player.pos);
     const extRail = islandRail ? islandRail.update(elapsed, dt, player, camera) : null;
     const railState = railway.update(elapsed, dt, player.pos, extRail);
     npcs.update(elapsed, dt, player.pos);
+
+    if (music && (frameCount & 15) === 0) {
+      const zName = window.WorldHeight.getZoneName(player.pos.x, player.pos.z);
+      const isRiding = !!(extRail && extRail.riding);
+      const isInsideCafe = zName === 'Kissaten Nagisa';
+      music.setContext(zName, state.settings.mood || 'afternoon', isRiding, isInsideCafe);
+    }
 
     const driving = player.isDriving && player.isDriving();
     const carSpeed = (driving && vehicles.getCarState) ? vehicles.getCarState().speed : null;
@@ -303,7 +345,7 @@
         npcs.walkers
       );
     }
-    if (frameCount % 4 === 0 || frameCount < 4) {
+    if ((frameCount & 7) === 0 || frameCount < 4) {
       window.ShiokazeUI.update();
     }
     postFX.render(scene, camera, elapsed, usePostFX);
@@ -318,7 +360,7 @@
           }
         }, 650);
       } else {
-        window.ShiokazeUI.toast('Drive east past the red gate to discover Kaze no Sato Village!');
+        window.ShiokazeUI.toast('Welcome to Shiokaze! Head north by train to Kaze no Sato Village.');
       }
     }
 
@@ -329,6 +371,10 @@
       rollingFps = Math.round(fpsFrames / fpsElapsed);
       fpsFrames = 0;
       fpsElapsed = 0;
+      if (fpsBadge && state.settings.showFps) {
+        fpsBadge.hidden = false;
+        fpsBadge.textContent = `${rollingFps} FPS · ${Math.round(drsScale * 100)}%`;
+      }
       if (rollingFps < 34 && drsScale > 0.65) {
         drsScale = Math.max(0.65, drsScale - 0.1);
         applyRenderScale();
