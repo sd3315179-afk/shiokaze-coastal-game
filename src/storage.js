@@ -1,6 +1,7 @@
 /* Persistent offline localStorage state for Shiokaze. */
 window.ShiokazeStorage = (() => {
   const KEY = 'shiokaze_gta_v1';
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   const DEFAULT_STATE = {
     yen: 3000,
     carryingBag: false,
@@ -19,9 +20,9 @@ window.ShiokazeStorage = (() => {
       reduceMotion: false,
       steadyCamera: false,
       muted: false,
-      quality: 'high', // 'low' | 'medium' | 'high'
+      quality: isMobile ? 'medium' : 'high',
       mood: 'afternoon',
-      cameraView: 'third' // 'third' (GTA-style!) | 'first'
+      cameraView: 'third'
     }
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));

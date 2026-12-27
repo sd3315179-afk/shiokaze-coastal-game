@@ -107,6 +107,16 @@ window.ShiokazeAudio = (() => {
       o.connect(g); g.connect(master); o.start(now); o.stop(now + 0.38);
     },
     playPour() { playTone(420 + Math.random() * 80, 0.12, 'sine', 0.05, 280); },
-    playDing() { playTone(1480, 0.85, 'sine', 0.14); }
+    playDing() { playTone(1480, 0.85, 'sine', 0.14); },
+    playBell() {
+      if (!ctx || muted) return;
+      const now = ctx.currentTime;
+      [[196, 0.24, 3.2], [392, 0.12, 2.4], [588, 0.06, 1.8]].forEach(([f, v, dur]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        o.connect(g); g.connect(master); o.start(now); o.stop(now + dur + 0.05);
+      });
+    }
   };
 })();

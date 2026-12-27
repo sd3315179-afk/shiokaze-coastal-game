@@ -17,7 +17,7 @@ window.WorldCollision = (() => {
   function addInteractable(item) { interactables.push(item); return item; }
 
   function resolve(nx, nz, radius = 0.42, allowStairs = true) {
-    let x = Math.max(-42, Math.min(42, nx));
+    let x = Math.max(-42, Math.min(126, nx));
     let z = Math.max(-50.5, Math.min(39.0, nz));
 
     if (z > 25.4) {
@@ -32,11 +32,12 @@ window.WorldCollision = (() => {
     }
 
     if (!allowStairs) {
-      // Cars stay smoothly on the lower coastal roads & promenade (no driving up shrine stairs!)
+      x = Math.min(104, x);
       z = Math.max(-19.0, Math.min(24.6, z));
     } else {
-      if (z < -40.0) { x = Math.max(-10.4, Math.min(10.4, x)); z = Math.max(-50.2, z); }
-      if (z < -20.2 && z > -40.0) { x = Math.max(-3.0, Math.min(3.0, x)); }
+      if (z < -40.0 && x < 42.0) { x = Math.max(-10.4, Math.min(10.4, x)); z = Math.max(-50.2, z); }
+      if (z < -20.2 && z > -40.0 && x < 42.0) { x = Math.max(-3.0, Math.min(3.0, x)); }
+      if (x >= 42.0 && z < -25.2) { z = Math.max(-25.2, z); }
     }
 
     for (let pass = 0; pass < 2; pass++) {

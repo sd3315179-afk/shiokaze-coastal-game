@@ -1939,10 +1939,17 @@ window.InteriorsBuilder = (() => {
     // =========================================================================
     // PER-FRAME ANIMATION UPDATE
     // =========================================================================
-    function update(dt) {
+    function update(dt, playerPos) {
       const clampedDt = Math.min(Math.max(dt || 0.016, 0), 0.05);
       animState.time += clampedDt;
       const t = animState.time;
+
+      if (playerPos) {
+        const px = playerPos.x, pz = playerPos.z;
+        cafeLight.visible = Math.hypot(px - (-8.15), pz - cafeCZ) < 19;
+        shopLight.visible = Math.hypot(px - 7.6, pz - shopCZ) < 19;
+        chayaLight.visible = Math.hypot(px - chayaCX, pz - chayaCZ) < 17;
+      }
 
       // Smooth lerp sliding doors
       const lerpRate = Math.min(1, clampedDt * 6.5);

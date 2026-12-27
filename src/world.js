@@ -827,17 +827,18 @@ window.WorldBuilder = (() => {
     const sunLight = new THREE.DirectionalLight('#fff2d6', 1.75);
     sunLight.position.set(36, 42, 34);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.camera.near = 1;
-    sunLight.shadow.camera.far = 160;
-    sunLight.shadow.camera.left = -48;
-    sunLight.shadow.camera.right = 48;
-    sunLight.shadow.camera.top = 48;
-    sunLight.shadow.camera.bottom = -48;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.03;
+    sunLight.shadow.camera.far = 140;
+    sunLight.shadow.camera.left = -36;
+    sunLight.shadow.camera.right = 36;
+    sunLight.shadow.camera.top = 36;
+    sunLight.shadow.camera.bottom = -36;
+    sunLight.shadow.bias = -0.0006;
+    sunLight.shadow.normalBias = 0.035;
     root.add(sunLight);
+    root.add(sunLight.target);
 
     const fillLight = new THREE.DirectionalLight('#8ec0e8', 0.48);
     fillLight.position.set(-40, 22, -26);

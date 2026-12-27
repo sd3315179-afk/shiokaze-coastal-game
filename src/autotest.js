@@ -189,11 +189,25 @@ window.ShiokazeAutopilot = (() => {
     ui.closeSettings();
     record('Settings UI complete', !!scEl && qualBtns === 3, `${qualBtns} tiers + SteadyCam`);
 
-      // 12. Return player cleanly to scenic Harbour overlook shot & measure render budget
+      // 11b. Expanded Map: Blender 5.3.0 Assets & Kaze no Sato Village check
+      const blCount = window.BlenderAssets ? window.BlenderAssets.names().length : 0;
+      const villageZone = WH.getZoneName(84, 4);
+      const bridgeY = WH.getGroundHeight(66, -3);
+      const villageEast = WC.resolve(118, 12, 0.42, true);
+      record('Blender 5.3.0 hero assets', blCount >= 12, `${blCount} models loaded`);
+      record('Village & bridge expanded map', villageZone === 'Kaze no Sato Plaza' && bridgeY > 0.6 && villageEast.x > 100, `bridgeY=${bridgeY.toFixed(2)}m`);
+
+      // 11c. Island Loop Railway: 2 stations, sliding doors, rideable carriage!
+      const ir = refs.islandRail;
+      const irState = ir ? ir.getState() : null;
+      const st2Zone = WH.getZoneName(84, -23.1);
+      record('Island loop + 2nd station + doors', !!ir && irState.doorProg >= 0 && st2Zone === 'Kaze no Sato Station', st2Zone);
+
+      // 12. Return player cleanly to Kaze no Sato Village entrance facing the Plaza & Bell Shrine
       player.setCameraView('third');
-      player.setPose(0, 19.6, Math.PI, -0.06);
+      player.setPose(84.0, 15.5, 0, -0.08);
       ui.update();
-      await wait(120);
+      await wait(160);
       const dc = renderer.info.render.calls;
       const tris = renderer.info.render.triangles;
       record('Mobile render budget', dc > 0 && dc < 450 && tris < 350000, `${dc} calls, ${Math.round(tris / 1000)}k tris`);

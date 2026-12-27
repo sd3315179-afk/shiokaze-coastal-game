@@ -6,7 +6,7 @@
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
-    preserveDrawingBuffer: true
+    preserveDrawingBuffer: false
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -30,7 +30,9 @@
   const world = window.WorldBuilder.build(scene);
   const town = window.TownBuilder.build(scene);
   const railway = window.RailwayBuilder.build(scene);
+  const islandRail = window.IslandRail ? window.IslandRail.build(scene) : null;
   const interiors = window.InteriorsBuilder.build(scene);
+  const village = window.VillageBuilder ? window.VillageBuilder.build(scene) : null;
   const vehicles = window.VehicleBuilder.build(scene);
   const npcs = window.TownNPCs.build(scene);
   const player = window.PlayerController.create(camera, renderer.domElement, state, vehicles);
@@ -132,7 +134,7 @@
 
   const refs = {
     state, save, scene, camera, renderer, postFX,
-    world, town, railway, interiors, vehicles, npcs, player,
+    world, town, railway, islandRail, interiors, village, vehicles, npcs, player,
     audio: window.ShiokazeAudio,
     ui: window.ShiokazeUI,
     minigames: window.ShiokazeMinigames,
@@ -252,6 +254,7 @@
   let frameCount = 0;
   const loader = document.getElementById('loadingOverlay');
 
+  const sunOffset = new THREE.Vector3(32, 38, 30);
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - prev) / 1000);
@@ -263,34 +266,46 @@
     if (world.skyDome) {
       world.skyDome.position.copy(camera.position);
     }
+    if (world.anim && world.anim.sunLight && world.anim.sunLight.castShadow && (frameCount & 3) === 0) {
+      const sl = world.anim.sunLight;
+      const sx = Math.round(player.pos.x * 2) / 2;
+      const sz = Math.round(player.pos.z * 2) / 2;
+      sl.target.position.set(sx, player.pos.y, sz);
+      sl.position.set(sx + sunOffset.x, player.pos.y + sunOffset.y, sz + sunOffset.z);
+    }
     world.update(elapsed, dt, state.settings.reduceMotion);
     town.update(elapsed, state.settings.reduceMotion);
-    interiors.update(dt);
-    const railState = railway.update(elapsed, dt, player.pos);
+    interiors.update(dt, player.pos);
+    if (village && village.update) village.update(elapsed, dt, player.pos);
+    const extRail = islandRail ? islandRail.update(elapsed, dt, player, camera) : null;
+    const railState = railway.update(elapsed, dt, player.pos, extRail);
     npcs.update(elapsed, dt, player.pos);
 
     const driving = player.isDriving && player.isDriving();
     const carSpeed = (driving && vehicles.getCarState) ? vehicles.getCarState().speed : null;
-    window.ShiokazeAudio.updateAmbience(
-      player.pos.z,
-      railState ? railState.trainDist : 999,
-      railState ? railState.crossingWarning : false,
-      elapsed,
-      carSpeed
-    );
+    if ((frameCount & 1) === 0) {
+      window.ShiokazeAudio.updateAmbience(
+        player.pos.z,
+        railState ? railState.trainDist : 999,
+        railState ? railState.crossingWarning : false,
+        elapsed,
+        carSpeed
+      );
+    }
 
-    if (window.ShiokazeMinimap && minimapCanvas) {
+    if (window.ShiokazeMinimap && minimapCanvas && (frameCount % 3 === 0 || frameCount < 4)) {
       window.ShiokazeMinimap.update(
         player.pos,
         player.getYaw ? player.getYaw() : 0,
-        railway.train,
+        islandRail ? islandRail.train : railway.train,
         vehicles.car,
         npcs.cat,
         npcs.walkers
       );
     }
-
-    window.ShiokazeUI.update();
+    if (frameCount % 4 === 0 || frameCount < 4) {
+      window.ShiokazeUI.update();
+    }
     postFX.render(scene, camera, elapsed, usePostFX);
 
     if (frameCount === 2 && loader) {
@@ -303,7 +318,7 @@
           }
         }, 650);
       } else {
-        window.ShiokazeUI.toast('Explore Central Street · Drive the turquoise coupe · Visit 3 cozy coastal shops!');
+        window.ShiokazeUI.toast('Drive east past the red gate to discover Kaze no Sato Village!');
       }
     }
 

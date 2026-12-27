@@ -1869,22 +1869,29 @@ window.RailwayBuilder = (() => {
     let gateProgress = 0.72; // partially lowered right away at cycleTime=11
     let prevTrainX = TRAIN_START_X;
 
-    function update(t, dt, playerPos) {
+    function update(t, dt, playerPos, extState = null) {
       const safeDt = dt > 0 && dt < 0.1 ? dt : 0.016;
       cycleRef.time = (cycleRef.time + safeDt) % CYCLE_DURATION;
       const ct = cycleRef.time;
 
-      // Train position along X = -85 -> +85
+      // Support closed-loop island train controller (IslandRail) driving gates & hiding built-in shuttle
       let trainX = TRAIN_START_X - 18;
       let trainVisible = false;
-      if (ct >= TRAIN_RUN_START && ct <= TRAIN_RUN_END) {
+      let crossingWarning = ct >= WARN_START && ct <= WARN_END;
+      let wantGatesDown = ct >= GATE_DOWN_START && ct <= GATE_UP_START;
+      let trainDist = Infinity;
+
+      if (extState) {
+        trainVisible = false;
+        crossingWarning = !!extState.crossingWarning;
+        wantGatesDown = !!extState.gatesDown;
+        trainDist = typeof extState.trainDist === 'number' ? extState.trainDist : Infinity;
+      } else if (ct >= TRAIN_RUN_START && ct <= TRAIN_RUN_END) {
         const p = (ct - TRAIN_RUN_START) / (TRAIN_RUN_END - TRAIN_RUN_START);
         trainX = lerp(TRAIN_START_X, TRAIN_END_X, p);
         trainVisible = true;
       }
 
-      const crossingWarning = ct >= WARN_START && ct <= WARN_END;
-      const wantGatesDown = ct >= GATE_DOWN_START && ct <= GATE_UP_START;
       const targetGate = wantGatesDown ? 1.0 : 0.0;
       const rate = wantGatesDown ? 0.58 : 0.48;
       gateProgress = clamp(gateProgress + (targetGate > gateProgress ? rate : -rate) * safeDt, 0, 1);
@@ -1939,18 +1946,18 @@ window.RailwayBuilder = (() => {
       clockHands.hrPivot.rotation.z = -(t * 0.0038 + 2.1);
 
       // Train distance + gentle nudge clear if player is caught right on tracks
-      let trainDist = Infinity;
-      if (playerPos && typeof playerPos.x === 'number' && typeof playerPos.z === 'number') {
-        const dz = Math.abs(playerPos.z - TRACK_Z);
-        if (trainVisible) {
-          const dxSpan = Math.max(0, Math.abs(playerPos.x - trainX) - TRAIN_HALF_LEN);
-          trainDist = Math.hypot(dxSpan, dz);
-
-          // Gently nudge player clear of oncoming train
-          if (dz < 1.98 && dxSpan < 2.25) {
-            const pushDir = playerPos.z >= TRACK_Z ? 1 : -1;
-            const targetZ = TRACK_Z + pushDir * 2.15;
-            playerPos.z = lerp(playerPos.z, targetZ, Math.min(1, safeDt * 10));
+      if (!extState) {
+        trainDist = Infinity;
+        if (playerPos && typeof playerPos.x === 'number' && typeof playerPos.z === 'number') {
+          const dz = Math.abs(playerPos.z - TRACK_Z);
+          if (trainVisible) {
+            const dxSpan = Math.max(0, Math.abs(playerPos.x - trainX) - TRAIN_HALF_LEN);
+            trainDist = Math.hypot(dxSpan, dz);
+            if (dz < 1.98 && dxSpan < 2.25) {
+              const pushDir = playerPos.z >= TRACK_Z ? 1 : -1;
+              const targetZ = TRACK_Z + pushDir * 2.15;
+              playerPos.z = lerp(playerPos.z, targetZ, Math.min(1, safeDt * 10));
+            }
           }
         }
       }

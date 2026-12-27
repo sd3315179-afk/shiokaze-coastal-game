@@ -163,6 +163,29 @@ window.VehicleBuilder = (() => {
     contactShadow.position.y = 0.025;
     root.add(contactShadow);
 
+    // Ultra-fast Blender 5.3.0 hero body shell (only 3-4 draw calls instead of ~50!)
+    if (window.BlenderAssets && window.BlenderAssets.create) {
+      const blCar = window.BlenderAssets.create('coastal_coupe', { castShadow: true, receiveShadow: true });
+      if (blCar) {
+        blCar.rotation.y = Math.PI;
+        bodyTilt.add(blCar);
+        const steeringGroup = new THREE.Group();
+        const tailHaloMat = new THREE.SpriteMaterial({ map: PT.glowTex('255,60,50'), transparent: true, opacity: 0.35, depthWrite: false });
+        const headHaloMat = new THREE.SpriteMaterial({ map: PT.glowTex('255,244,200'), transparent: true, opacity: 0.5, depthWrite: false });
+        [-0.54, 0.54].forEach((hx) => {
+          const hh = new THREE.Sprite(headHaloMat); hh.position.set(hx, 0.60, -1.72); hh.scale.set(0.65, 0.65, 1); bodyTilt.add(hh);
+          const th = new THREE.Sprite(tailHaloMat); th.position.set(hx, 0.56, 1.76); th.scale.set(0.45, 0.45, 1); bodyTilt.add(th);
+        });
+        const frontSteerPivots = [], wheelSpinPivots = [];
+        [{ x: -0.78, z: -1.12, front: true }, { x: 0.78, z: -1.12, front: true }, { x: -0.78, z: 1.12, front: false }, { x: 0.78, z: 1.12, front: false }].forEach((ws) => {
+          const steerPivot = new THREE.Group(); steerPivot.position.set(ws.x, 0.32, ws.z); root.add(steerPivot);
+          const wheel = buildWheel(tireMat, chromeMat, creamMat, trimDarkMat, caliperMat, 0.32, ws.front);
+          steerPivot.add(wheel); wheelSpinPivots.push(wheel); if (ws.front) frontSteerPivots.push(steerPivot);
+        });
+        return { root, bodyTilt, steeringGroup, frontSteerPivots, wheelSpinPivots, tailLensMat, tailHaloMat, headHaloMat, contactShadow };
+      }
+    }
+
     // 1. Sculpted rounded main body via THREE.Shape + ExtrudeGeometry (bevelEnabled:true)
     // Shape X -> car Z (front -X, rear +X); Shape Y -> car Y.
     // BevelSize=0.09 expands outward by 0.09m, so arches are cut wider (r=0.47).
