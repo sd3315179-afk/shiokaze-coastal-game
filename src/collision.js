@@ -17,9 +17,10 @@ window.WorldCollision = (() => {
   function addInteractable(item) { interactables.push(item); return item; }
 
   function resolve(nx, nz, radius = 0.42, allowStairs = true) {
-    let x = Math.max(-42, Math.min(126, nx));
-    let z = Math.max(-50.5, Math.min(39.0, nz));
+    let x = Math.max(-52, Math.min(54, nx));
+    let z = Math.max(-185.0, Math.min(39.0, nz));
 
+    // South Harbour Seawall
     if (z > 25.4) {
       const onBeach = allowStairs && x >= -4.8 && x <= 5.4 && z <= 31.8;
       const onWP = allowStairs && x >= -19.8 && x <= -16.2 && z <= 38.4;
@@ -32,12 +33,26 @@ window.WorldCollision = (() => {
     }
 
     if (!allowStairs) {
-      x = Math.min(104, x);
-      z = Math.max(-19.0, Math.min(24.6, z));
+      // Cars drive on Shiokaze town roads, East mountain coastal road (X=40..51), & Kaze no Sato Village!
+      const inNorthVillage = z <= -127.0;
+      const onEastRoad = x >= 39.0 && x <= 51.0 && z <= 24.6 && z >= -184.0;
+      if (!inNorthVillage && !onEastRoad) {
+        z = Math.max(-19.0, Math.min(24.6, z));
+        x = Math.max(-42.0, Math.min(50.5, x));
+      } else if (inNorthVillage) {
+        z = Math.max(-184.0, Math.min(-127.0, z));
+      }
     } else {
-      if (z < -40.0 && x < 42.0) { x = Math.max(-10.4, Math.min(10.4, x)); z = Math.max(-50.2, z); }
-      if (z < -20.2 && z > -40.0 && x < 42.0) { x = Math.max(-3.0, Math.min(3.0, x)); }
-      if (x >= 42.0 && z < -25.2) { z = Math.max(-25.2, z); }
+      // Allow Hilltop Viewpoint (-40..-50.5, |X|<=10.4), East coastal path, OR full distant North Village (Z<=-123)
+      const inSouthHill = z < -20.2 && z > -53.0 && Math.abs(x) <= 12.0;
+      const inStairs = z < -20.2 && z > -40.0 && Math.abs(x) <= 3.6;
+      const onEastPass = x >= 38.0 && x <= 52.0;
+      const inNorthVillage = z <= -123.5;
+      if (!inNorthVillage && !onEastPass) {
+        if (z < -40.0 && z > -53.0) { x = Math.max(-10.4, Math.min(10.4, x)); z = Math.max(-50.2, z); }
+        else if (z < -20.2 && z >= -40.0 && !inStairs) { x = Math.max(-3.0, Math.min(3.0, x)); }
+        else if (!inSouthHill && z <= -53.0) { z = -50.2; }
+      }
     }
 
     for (let pass = 0; pass < 2; pass++) {

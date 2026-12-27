@@ -189,23 +189,23 @@ window.ShiokazeAutopilot = (() => {
     ui.closeSettings();
     record('Settings UI complete', !!scEl && qualBtns === 3, `${qualBtns} tiers + SteadyCam`);
 
-      // 11b. Expanded Map: Blender 5.3.0 Assets & Kaze no Sato Village check
+      // 11b. Expanded Map: 17 Blender 5.3.0 Assets & Distant Far-Side Kaze no Sato Village
       const blCount = window.BlenderAssets ? window.BlenderAssets.names().length : 0;
-      const villageZone = WH.getZoneName(84, 4);
-      const bridgeY = WH.getGroundHeight(66, -3);
-      const villageEast = WC.resolve(118, 12, 0.42, true);
-      record('Blender 5.3.0 hero assets', blCount >= 12, `${blCount} models loaded`);
-      record('Village & bridge expanded map', villageZone === 'Kaze no Sato Plaza' && bridgeY > 0.6 && villageEast.x > 100, `bridgeY=${bridgeY.toFixed(2)}m`);
+      const villageZone = WH.getZoneName(0, -148);
+      const bridgeY = WH.getGroundHeight(-20, -142);
+      const farNorth = WC.resolve(0, -172, 0.42, true);
+      record('Blender 5.3.0 hero assets', blCount >= 17, `${blCount} models loaded`);
+      record('Far-side village behind hill', villageZone === 'Kaze no Sato Plaza' && bridgeY > 0.6 && farNorth.z < -160, `z=${farNorth.z.toFixed(0)}`);
 
-      // 11c. Island Loop Railway: 2 stations, sliding doors, rideable carriage!
+      // 11c. Articulated 2-Coach Island Loop Railway + 2 Stations + Sliding Doors
       const ir = refs.islandRail;
       const irState = ir ? ir.getState() : null;
-      const st2Zone = WH.getZoneName(84, -23.1);
-      record('Island loop + 2nd station + doors', !!ir && irState.doorProg >= 0 && st2Zone === 'Kaze no Sato Station', st2Zone);
+      const st2Zone = WH.getZoneName(0, -126.5);
+      record('Articulated loop train + stn2', !!ir && irState.doorProg >= 0 && st2Zone === 'Kaze no Sato Station', st2Zone);
 
-      // 12. Return player cleanly to Kaze no Sato Village entrance facing the Plaza & Bell Shrine
+      // 12. Return player cleanly to Shiokaze Station looking right at the rounded Blender 2-coach train!
       player.setCameraView('third');
-      player.setPose(84.0, 15.5, 0, -0.08);
+      player.setPose(-15.5, 11.2, Math.PI * 0.72, -0.04);
       ui.update();
       await wait(160);
       const dc = renderer.info.render.calls;

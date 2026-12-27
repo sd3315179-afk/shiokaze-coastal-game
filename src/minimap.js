@@ -228,26 +228,20 @@ window.ShiokazeMinimap = (() => {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Expanded Kaze no Sato Village (East Causeway, Plaza, Shrine, Stream & Rice Terraces)
-    drawRectWorld(42, -28, 128, 25.6, px, pz, '#6f9c64');
-    drawRectWorld(42, 25.6, 140, 60, px, pz, '#2379a3');
-    drawRectWorld(42, 18.5, 92, 24.6, px, pz, '#68727a');
-    drawRectWorld(80.7, -15, 87.3, 24.6, px, pz, '#68727a');
-    drawRectWorld(76, -4, 92, 12, px, pz, '#cfc8b8', 'rgba(44,52,59,0.35)', 0.9);
-    drawRectWorld(64, -10.5, 68, 25.0, px, pz, '#3b9eb8');
-    drawRectWorld(62.3, -4.3, 69.7, -1.7, px, pz, '#b97b52');
-    drawRectWorld(104, -20, 122, -9.5, px, pz, '#99b04e');
-    drawRectWorld(51, -13, 60, 4, px, pz, '#99b04e');
-    [
-      [70.4, 11.0, 76.6, 16.0], [70.5, -15.9, 76.5, -11.1],
-      [93.4, 11.0, 99.6, 16.0], [93.5, -15.9, 99.5, -11.1],
-      [109.5, 10.4, 114.5, 16.6], [109.5, -4.6, 114.5, 1.6]
-    ].forEach((b) => drawRectWorld(b[0], b[1], b[2], b[3], px, pz, '#b8a993', 'rgba(44,52,59,0.45)', 0.8));
-    drawRectWorld(81.5, -21.0, 86.5, -16.0, px, pz, '#c8503c', '#ffffff', 0.8);
-    // Kaze no Sato Village Station platform & curving island loop rail indicator
-    drawRectWorld(75.5, -24.6, 92.5, -21.6, px, pz, '#e2dfd5', '#3b584d', 1);
-    drawRectWorld(44, -27.5, 118, -25.5, px, pz, '#8c8a84'); // Village rail corridor
-    drawRectWorld(45.5, -26.5, 48.0, 14.5, px, pz, '#8c8a84'); // East curve corridor
+    // Far-Side Kaze no Sato Village (North side beyond mountain ridge, Z=-112..-188!)
+    drawRectWorld(-140, -280, 140, -188, px, pz, '#1f7096'); // North sea
+    drawRectWorld(-68, -188, 68, -112, px, pz, '#65915b'); // Village valley
+    drawRectWorld(-58, -120, -54, 15, px, pz, '#8c8a84'); // West tunnel rail corridor
+    drawRectWorld(54, -120, 58, 15, px, pz, '#8c8a84'); // East tunnel rail corridor
+    drawRectWorld(-54, -123.5, 54, -120.5, px, pz, '#8c8a84'); // North village rail line
+    drawRectWorld(41.5, -150, 47.5, 24.5, px, pz, '#68727a'); // East scenic mountain road
+    drawRectWorld(-9, -128.6, 9, -124.6, px, pz, '#e2dfd5', '#3b584d', 1); // Kaze no Sato Station
+    drawRectWorld(-9, -157, 9, -139, px, pz, '#cfc8b8', 'rgba(44,52,59,0.4)', 0.9); // Village Plaza
+    drawRectWorld(-22.2, -176, -17.8, -129, px, pz, '#3b9eb8'); // Stream
+    drawRectWorld(-23.7, -143.3, -16.3, -140.7, px, pz, '#b97b52'); // Arched Bridge
+    drawRectWorld(19, -145, 35, -130, px, pz, '#99b04e'); // Rice terraces
+    drawRectWorld(-2.5, -176.5, 2.5, -171.5, px, pz, '#c8503c', '#ffffff', 0.8); // Bell Shrine
+    [[-15.6,-160.5,-9.4,-155.5],[9.5,-160.4,15.5,-155.6],[-15.6,-139,-9.4,-134],[9.5,-138.9,15.5,-134.1]].forEach((b)=>drawRectWorld(b[0],b[1],b[2],b[3],px,pz,'#b8a993','rgba(44,52,59,0.45)',0.8));
 
     // Coastal house footprints for authentic GTA town texture
     const blockColor = '#b0ab9d';
